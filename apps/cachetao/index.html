@@ -953,9 +953,6 @@
         }
       });
 
-      // Fecha modal tocando no fundo.
-      document.addEventListener("click", (e) => { if (e.target.id === "backdrop") { closeModal(); render(); } });
-
       /* ---------------- Arrastar e soltar (reordenar na partida) ---------------- */
       let drag = null;
       document.addEventListener("pointerdown", (e) => {
