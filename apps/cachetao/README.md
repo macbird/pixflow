@@ -1,12 +1,12 @@
 # Cachetão — Placar (app em arquivo único)
 
-App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um único arquivo** (`cachetao.html`), **sem servidor, sem build e sem internet**: funciona 100% offline no celular e salva tudo no próprio aparelho.
+App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um único arquivo** (`index.html`), **sem servidor, sem build e sem internet**: funciona 100% offline no celular e salva tudo no próprio aparelho.
 
 > Projetado para uso **na horizontal** (landscape) e em **tela cheia**.
 
 ## Como usar no celular
 
-1. Passe o arquivo `cachetao.html` para o celular (e-mail, WhatsApp, cabo, nuvem…) e abra no navegador — **ou** sirva a pasta e abra pela rede local (veja abaixo).
+1. Passe o arquivo `index.html` para o celular (e-mail, WhatsApp, cabo, nuvem…) e abra no navegador — **ou** sirva a pasta e abra pela rede local (veja abaixo).
 2. Gire o celular na **horizontal**.
 3. Toque no botão **⛶** (tela cheia). No Android instalado, ele trava na horizontal; no iPhone, o Safari não força a rotação, então aparece um aviso "gire o celular" quando estiver em pé.
 4. (Opcional) Use **"Adicionar à tela inicial"** para abrir como app, em tela cheia.
@@ -39,7 +39,7 @@ App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um únic
 ```bash
 cd apps/cachetao
 python3 -m http.server 4180
-# abra http://localhost:4180/cachetao.html (use o modo responsivo na horizontal)
+# abra http://localhost:4180/ (use o modo responsivo na horizontal)
 ```
 
 Obs.: o `localStorage`/IndexedDB funciona melhor servido por `http(s)` do que por `file://` em alguns navegadores.
