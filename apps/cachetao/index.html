@@ -89,6 +89,12 @@
       .card.win .foot { background: rgba(242,193,78,.16); }
       .card.out { opacity: .55; border-style: dashed; }
       .card.leader { border-color: rgba(242,193,78,.6); }
+      .card.lastlife { border: 2px solid var(--lose); box-shadow: 0 0 14px rgba(255,107,107,.3); }
+      .card.lastlife .foot { background: rgba(255,107,107,.14); }
+      .pt.one { color: var(--lose) !important; font-size: 1.15rem; }
+      .badge.star { color: var(--gold); border-color: rgba(242,193,78,.6); }
+      @keyframes pulseLife { 0%,100% { box-shadow: 0 0 10px rgba(255,107,107,.25); } 50% { box-shadow: 0 0 18px rgba(255,107,107,.55); } }
+      .card.lastlife { animation: pulseLife 1.6s ease-in-out infinite; }
 
       .badge { position: absolute; top: 6px; left: 6px; font-size: .58rem; font-weight: 800; letter-spacing: .4px; padding: 2px 7px; border-radius: 7px; background: rgba(6,24,18,.82); border: 1px solid var(--line); text-transform: uppercase; }
       .badge.g { color: var(--gold); border-color: rgba(242,193,78,.6); }
@@ -189,7 +195,7 @@
     <script>
       "use strict";
 
-      const MAX = 12;
+      const GAME_MAX = 12;
       const DEFAULT = () => ({
         roster: [],
         config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false },
@@ -380,11 +386,11 @@
             <div class="foot"><span class="nm">${esc(p.name) || "<i>sem nome</i>"}</span><span class="pt" style="color:var(--dim);font-size:.8rem">editar</span></div>
           </div>`;
         }).join("");
-        const addCard = !reorder && state.roster.length < MAX
+        const addCard = !reorder
           ? `<div class="add" data-act="add-player"><div class="pl">+</div><small>foto + nome</small></div>` : "";
         const headRight = state.roster.length >= 2
           ? `<button class="linkbtn" data-act="toggle-reorder">${reorder ? "✓ Concluir" : "⇅ Reordenar"}</button>`
-          : `<span class="hint">${state.roster.length}/${MAX}</span>`;
+          : `<span class="hint">${state.roster.length} ${state.roster.length === 1 ? "jogador" : "jogadores"}</span>`;
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="menu">⋯</button>`, sub: "Elenco" })}
           <div class="scroll">
@@ -398,16 +404,16 @@
       }
 
       function renderNewGame() {
-        if (!state._sel) state._sel = new Set(namedRoster().map((p) => p.id));
+        if (!state._sel) state._sel = new Set(namedRoster().slice(0, GAME_MAX).map((p) => p.id));
         const sel = state._sel;
         const cards = namedRoster().map((p) => {
           const on = sel.has(p.id);
           return `<div class="card ${on ? "sel" : "muted"}" data-act="toggle-part" data-id="${p.id}">
-            <div class="photo">${on ? '<span class="check">✓</span>' : ""}${photoHtml(p)}</div>
-            <div class="foot"><span class="nm">${esc(p.name)}</span><span class="pt">${on ? state.config.startingPoints : '<span style="color:var(--mute);font-size:.8rem">fora</span>'}</span></div>
+            <div class="photo">${on ? '<span class="check">✓</span>' : '<span class="badge m">fora</span>'}${photoHtml(p)}</div>
+            <div class="foot"><span class="nm">${esc(p.name)}</span><span class="pt" style="${on ? "" : "color:var(--mute)"}">${state.config.startingPoints}</span></div>
           </div>`;
         }).join("");
-        const canStart = sel.size >= 2;
+        const canStart = sel.size >= 2 && sel.size <= GAME_MAX;
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="to-roster">Elenco</button>`, sub: "Novo jogo" })}
           <div class="scroll">
@@ -418,7 +424,7 @@
               </div>
               <button class="iconbtn" data-act="open-options">⚙ Opções</button>
             </div>
-            <div class="section-h"><h2>Quem entra na partida?</h2><span class="hint">${sel.size} selecionados</span></div>
+            <div class="section-h"><h2>Quem entra na partida?</h2><span class="hint">${sel.size}/${GAME_MAX} na mesa</span></div>
             <div class="grid">${cards}</div>
           </div>
           <div class="actionbar">
@@ -453,10 +459,16 @@
         const editable = !g.finished;
         const cards = g.participants.map((p) => {
           const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
+          const lastlife = !p.eliminated && p.points === 1;
           const leader = !p.eliminated && !g.finished && p.points === top && participantsAlive().length > 1;
-          return `<div class="card ${p.eliminated ? "out" : ""} ${leader ? "leader win" : ""}" ${editable ? `data-act="edit-points" data-id="${esc(p.playerId)}"` : ""}>
-            <div class="photo">${leader ? '<span class="badge g">líder</span>' : ""}${p.eliminated ? '<span class="badge l">fora</span>' : ""}${photoHtml(pl)}</div>
-            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
+          const cls = p.eliminated ? "out" : lastlife ? "lastlife" : leader ? "leader win" : "";
+          const badge = p.eliminated
+            ? '<span class="badge l">fora</span>'
+            : lastlife ? '<span class="badge l">1 ponto</span>'
+            : leader ? '<span class="badge star">★ líder</span>' : "";
+          return `<div class="card ${cls}" ${editable ? `data-act="edit-points" data-id="${esc(p.playerId)}"` : ""}>
+            <div class="photo">${badge}${photoHtml(pl)}</div>
+            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
           </div>`;
         }).join("");
         const winnerPart = g.finished ? g.participants.find((p) => p.playerId === g.winnerId) : null;
@@ -550,9 +562,13 @@
         const cards = participantsAlive().map((p) => {
           const pl = playerById(p.playerId);
           const on = sel.has(p.playerId);
-          return `<div class="card ${on ? "sel" : "muted"}" data-act="toggle-play" data-id="${p.playerId}">
-            <div class="photo">${on ? '<span class="badge w">joga</span><span class="check">✓</span>' : '<span class="badge m">corre</span>'}${photoHtml(pl)}</div>
-            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt" style="${on ? "color:var(--win);font-size:.82rem" : "color:var(--lose);font-size:.9rem"}">${on ? "joga" : "−" + state.config.runVal}</span></div>
+          const lastlife = p.points === 1;
+          const badge = on
+            ? '<span class="badge w">joga</span><span class="check">✓</span>'
+            : `<span class="badge m">corre −${state.config.runVal}</span>`;
+          return `<div class="card ${on ? "sel" : "muted"} ${lastlife ? "lastlife" : ""}" data-act="toggle-play" data-id="${p.playerId}">
+            <div class="photo">${lastlife ? '<span class="badge l" style="left:auto;right:6px;top:auto;bottom:6px">1 ponto</span>' : ""}${badge}${photoHtml(pl)}</div>
+            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}">${p.points}</span></div>
           </div>`;
         }).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
@@ -570,10 +586,12 @@
         const ids = [...draft.selected];
         const cards = ids.map((id) => {
           const pl = playerById(id);
+          const part = state.game.participants.find((x) => x.playerId === id) || { points: 0 };
+          const lastlife = part.points === 1;
           const win = draft.winnerId === id;
-          return `<div class="card ${win ? "win" : ""}" data-act="pick-winner" data-id="${id}">
-            <div class="photo">${win ? '<span class="badge g">vence</span><span class="check gold">✓</span>' : '<span class="badge l">perde</span>'}${photoHtml(pl)}</div>
-            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt" style="${win ? "" : "color:var(--lose)"}">${win ? "mantém" : "−" + state.config.loseVal}</span></div>
+          return `<div class="card ${win ? "win" : ""} ${!win && lastlife ? "lastlife" : ""}" data-act="pick-winner" data-id="${id}">
+            <div class="photo">${win ? '<span class="badge g">★ vence</span><span class="check gold">✓</span>' : `<span class="badge l">perde −${state.config.loseVal}</span>`}${photoHtml(pl)}</div>
+            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}">${part.points}</span></div>
           </div>`;
         }).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
@@ -602,9 +620,10 @@
               else { note = "perdeu"; kind = "l"; }
             }
             const changed = before && before.points !== p.points;
-            return `<div class="card ${kind === "g" ? "win" : ""}">
+            const lastlife = !p.eliminated && p.points === 1;
+            return `<div class="card ${kind === "g" ? "win" : ""} ${lastlife ? "lastlife" : ""}">
               <div class="photo"><span class="badge ${kind === "g" ? "g" : kind === "l" ? "l" : "m"}">${note}</span>${photoHtml(pl)}</div>
-              <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt">${p.points}${changed ? "" : ""}</span></div>
+              <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}">${p.points}</span></div>
             </div>`;
           }).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
@@ -626,14 +645,16 @@
             <div class="photo"><span class="badge w">entra</span>${photoHtml(p)}</div>
             <div class="foot"><span class="nm">${esc(p.name)}</span><span class="pt" style="color:var(--win)">${pts}</span></div>
           </div>`).join("");
+        const full = g && g.participants.length >= GAME_MAX;
         return `<div class="sheet" style="max-width:560px"><div class="pad">
           <h3>Adicionar jogador à partida</h3>
-          ${avail.length
+          ${full ? `<div class="callout n">Mesa cheia: máximo de ${GAME_MAX} jogadores na partida.</div>` : ""}
+          ${!full && avail.length
             ? `<div class="section-h"><h2 style="font-size:.85rem">Do elenco</h2><span class="hint">entra com ${pts} ${pts === 1 ? "ponto" : "pontos"} (igual a quem está mais corrido)</span></div><div class="grid">${cards}</div>`
-            : `<div class="empty" style="padding:14px">Todos do elenco já estão na partida.</div>`}
+            : (!full ? `<div class="empty" style="padding:14px">Todos do elenco já estão na partida.</div>` : "")}
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Fechar</button>
-            <button class="btn btn-primary" data-act="add-new-ingame">+ Cadastrar novo</button>
+            <button class="btn btn-primary" data-act="add-new-ingame" ${full ? "disabled" : ""}>+ Cadastrar novo</button>
           </div>
         </div></div>`;
       }
@@ -646,6 +667,7 @@
       function addParticipant(id) {
         const g = state.game;
         if (!g || g.finished) return false;
+        if (g.participants.length >= GAME_MAX) return false;
         if (g.participants.some((p) => p.playerId === id)) return false;
         g.participants.push({ playerId: id, points: entryPoints(), eliminated: false });
         return true;
@@ -687,9 +709,10 @@
             const id = p.playerId;
             const bs = h.snapshot[id];
             if (!bs || bs.eliminated) return "";
+            if (!h.selected.includes(id)) return "";
             const pl = playerById(id) || { name: "?" };
-            let label = "correu", cls = "m";
-            if (h.selected.includes(id)) { if (h.winnerId === id) { label = "ganhou"; cls = "g"; } else { label = "perdeu"; cls = "l"; } }
+            const label = h.winnerId === id ? "ganhou" : "perdeu";
+            const cls = h.winnerId === id ? "g" : "l";
             const before = bs.points;
             const aft = ptOf(after, id);
             return `<div class="hrow"><span class="hn">${esc(pl.name)}</span><span class="hr ${cls}">${label}</span><span class="hp">${before}${aft != null ? " → " + aft : ""}</span></div>`;
@@ -738,6 +761,13 @@
           (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
         }
       }
+      /* ---------------- Manter a tela ligada ---------------- */
+      let wakeLock = null;
+      async function requestWakeLock() {
+        try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+      }
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") requestWakeLock(); });
+
       /* ---------------- Backup ---------------- */
       function exportBackup() {
         const data = JSON.stringify({ app: "cachetao", v: 1, state }, null, 2);
@@ -804,7 +834,10 @@
             const existing = state.roster.find((x) => x.id === p.id);
             if (existing) Object.assign(existing, p);
             else state.roster.push(p);
-            if (modal.joinGame && addParticipant(p.id)) { closeModal(); save(); state.ui.screen = "score"; render(); toast(p.name + " entrou na partida"); break; }
+            if (modal.joinGame) {
+              if (addParticipant(p.id)) { closeModal(); save(); state.ui.screen = "score"; render(); toast(p.name + " entrou na partida"); break; }
+              closeModal(); save(); render(); toast("Cadastrado. Mesa cheia (máx. " + GAME_MAX + ") na partida"); break;
+            }
             closeModal(); save(); render(); break;
           }
           case "remove-player": {
@@ -839,6 +872,7 @@
           case "join-existing": {
             const pl = playerById(id);
             if (addParticipant(id)) { closeModal(); save(); render(); toast((pl ? pl.name : "Jogador") + " entrou na partida"); }
+            else { toast("Mesa cheia (máx. " + GAME_MAX + ")"); }
             break;
           }
           case "add-new-ingame": { const p = { id: uid(), name: "", photo: null }; modal = { type: "edit", player: p, isNew: true, joinGame: true }; renderModal(); break; }
@@ -866,7 +900,13 @@
           /* newgame */
           case "to-newgame": state._sel = null; state._reorder = false; state._gameReorder = false; state.ui.screen = "newgame"; render(); break;
           case "to-roster": state._gameReorder = false; state.ui.screen = "roster"; render(); break;
-          case "toggle-part": { if (!state._sel) state._sel = new Set(); state._sel.has(id) ? state._sel.delete(id) : state._sel.add(id); buzz(6); renderNewGame(); break; }
+          case "toggle-part": {
+            if (!state._sel) state._sel = new Set();
+            if (state._sel.has(id)) state._sel.delete(id);
+            else if (state._sel.size >= GAME_MAX) { toast("Máximo de " + GAME_MAX + " jogadores na mesa"); break; }
+            else state._sel.add(id);
+            buzz(6); renderNewGame(); break;
+          }
           case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); renderNewGame(); break; }
           case "open-options": modal = { type: "options" }; renderModal(); break;
           case "opt-step": {
@@ -876,11 +916,11 @@
             save(); renderModal(); break;
           }
           case "toggle-buyback": state.config.buyback = !state.config.buyback; save(); renderModal(); break;
-          case "start-game": { const ids = namedRoster().map((p) => p.id).filter((x) => state._sel.has(x)); if (ids.length >= 2) startGame(ids); break; }
+          case "start-game": { const ids = namedRoster().map((p) => p.id).filter((x) => state._sel.has(x)); if (ids.length >= 2 && ids.length <= GAME_MAX) startGame(ids); break; }
 
           /* score */
           case "new-hand": {
-            draft = { selected: new Set(participantsAlive().map((p) => p.playerId)), winnerId: null };
+            draft = { selected: new Set(participantsAlive().filter((p) => p.points === 1).map((p) => p.playerId)), winnerId: null };
             modal = { type: "handSelect" }; renderModal(); break;
           }
           case "toggle-play": { draft.selected.has(id) ? draft.selected.delete(id) : draft.selected.add(id); buzz(6); renderModal(); break; }
@@ -969,7 +1009,7 @@
 
       // Pede tela cheia no primeiro toque (quando suportado sem atrito).
       let askedFs = false;
-      document.addEventListener("pointerdown", () => { if (askedFs) return; askedFs = true; }, { once: false });
+      document.addEventListener("pointerdown", () => { if (askedFs) return; askedFs = true; requestWakeLock(); }, { once: false });
 
       /* ---------------- Manifest (inline, para "adicionar à tela inicial") ---------------- */
       try {
@@ -1009,6 +1049,7 @@
           state._sel = null;
         }
         render();
+        requestWakeLock();
       })();
     </script>
   </body>

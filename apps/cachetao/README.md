@@ -2,7 +2,7 @@
 
 App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um único arquivo** (`index.html`), **sem servidor, sem build e sem internet**: funciona 100% offline no celular e salva tudo no próprio aparelho.
 
-> Funciona **na horizontal e na vertical** (responsivo) e tem botão de **tela cheia**.
+> Funciona **na horizontal e na vertical** (responsivo), tem botão de **tela cheia** e **mantém a tela ligada** durante o uso (quando o navegador permite).
 
 ## Como usar no celular
 
@@ -13,14 +13,14 @@ App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um únic
 
 ## Fluxo
 
-1. **Cadastro (elenco):** cadastre cada jogador com **foto + nome** (até 12). Fica salvo pra todas as partidas. No elenco dá pra **reordenar** (botão **⇅ Reordenar**, com setas ◀ ▶) e a ordem fica salva.
-2. **Novo jogo:** escolha quem entra e os **pontos iniciais** (em "Opções" dá pra ajustar os valores de correu/perdeu e ligar a recompra de vida).
-3. **Placar:** pontuação atual em cards 16:9, líder em destaque.
+1. **Cadastro (elenco):** cadastre cada jogador com **foto + nome** — **sem limite** de jogadores. Fica salvo pra todas as partidas. No elenco dá pra **reordenar** (botão **⇅ Reordenar**, com setas ◀ ▶) e a ordem fica salva.
+2. **Novo jogo:** escolha quem entra (**máx. 12 na mesa**) e os **pontos iniciais** (em "Opções" dá pra ajustar os valores de correu/perdeu e ligar a recompra de vida).
+3. **Placar:** os **pontos** aparecem sempre, em cards 16:9. O **líder** leva badge com estrela **★** e quem está com **1 ponto** (última vida) fica em **destaque vermelho**.
    - **Corrigir pontos:** toque num jogador para **ajustar a pontuação** (corrige erros); zerar elimina.
-   - **Adicionar jogador na partida:** botão **👤+** (um do elenco ou cadastrado na hora); entra com os pontos de **quem está mais corrido** (o menor placar atual).
+   - **Adicionar jogador na partida:** botão **👤+** (um do elenco ou cadastrado na hora); entra com os pontos de **quem está mais corrido** (o menor placar atual). Limite de **12 na mesa**.
    - **Reordenar a mesa:** botão **⇅** ativa o modo **arrastar e soltar** (arraste pela alça ⠿); a ordem da mesa fica salva na partida.
-   - **Histórico de mãos:** link **🕑 Histórico** (ou menu **⋯**) mostra, mão a mão, quem ganhou/perdeu/correu e a variação de pontos.
-4. **Nova mão → Quem joga:** selecione quem entra na mão; quem fica de fora **corre (−1)** automaticamente.
+   - **Histórico de mãos:** link **🕑 Histórico** (ou menu **⋯**) mostra, mão a mão, quem ganhou/perdeu e a variação de pontos (**só quem jogou** a mão).
+4. **Nova mão → Quem joga:** começa **ninguém selecionado** (só quem está com 1 ponto já entra marcado, pois não pode correr); selecione quem disputa — quem fica de fora **corre (−1)** automaticamente.
 5. **Quem ganhou:** marque o **vencedor** (mantém os pontos); os outros da disputa **perdem −2**.
 6. **Resumo:** mostra o que cada um fez e os novos pontos (dá pra **desfazer**).
 7. **Fim de jogo:** quando sobra um, aparece o **campeão**.
