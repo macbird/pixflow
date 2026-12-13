@@ -423,6 +423,7 @@
           <div class="actionbar">
             <button class="btn btn-ghost" data-act="to-roster" title="Elenco">⌂</button>
             <button class="btn btn-ghost" data-act="undo" title="Desfazer" ${g.hands.length ? "" : "disabled"}>↶</button>
+            ${g.finished ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
             ${g.finished
               ? `<button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
               : `<button class="btn btn-primary" data-act="new-hand">+ Nova mão</button>`}
@@ -438,6 +439,7 @@
         else if (modal.type === "handSelect") el.innerHTML = modalHandSelect();
         else if (modal.type === "handWinner") el.innerHTML = modalHandWinner();
         else if (modal.type === "resumo") el.innerHTML = modalResumo();
+        else if (modal.type === "addToGame") el.innerHTML = modalAddToGame();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
       }
       function closeModal() { modal = null; const el = document.getElementById("backdrop"); if (el) el.remove(); }
@@ -556,11 +558,42 @@
         </div></div>`;
       }
 
+      function modalAddToGame() {
+        const g = state.game;
+        const inIds = new Set(g ? g.participants.map((p) => p.playerId) : []);
+        const avail = namedRoster().filter((p) => !inIds.has(p.id));
+        const pts = state.config.startingPoints;
+        const cards = avail.map((p) => `<div class="card" data-act="join-existing" data-id="${p.id}">
+            <div class="photo"><span class="badge w">entra</span>${photoHtml(p)}</div>
+            <div class="foot"><span class="nm">${esc(p.name)}</span><span class="pt" style="color:var(--win)">+${pts}</span></div>
+          </div>`).join("");
+        return `<div class="sheet" style="max-width:560px"><div class="pad">
+          <h3>Adicionar jogador à partida</h3>
+          ${avail.length
+            ? `<div class="section-h"><h2 style="font-size:.85rem">Do elenco</h2><span class="hint">entra com ${pts} ${pts === 1 ? "ponto" : "pontos"}</span></div><div class="grid">${cards}</div>`
+            : `<div class="empty" style="padding:14px">Todos do elenco já estão na partida.</div>`}
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Fechar</button>
+            <button class="btn btn-primary" data-act="add-new-ingame">+ Cadastrar novo</button>
+          </div>
+        </div></div>`;
+      }
+
+      function addParticipant(id) {
+        const g = state.game;
+        if (!g || g.finished) return false;
+        if (g.participants.some((p) => p.playerId === id)) return false;
+        g.participants.push({ playerId: id, points: state.config.startingPoints, eliminated: false });
+        return true;
+      }
+
       function modalMenu() {
         const inGame = !!state.game;
+        const activeGame = state.game && !state.game.finished;
         return `<div class="sheet" style="max-width:360px"><div class="pad">
           <h3>Menu</h3>
           <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
+            ${activeGame ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
             <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
             <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
             ${inGame ? '<button class="btn btn-ghost" data-act="reset-game" style="flex:1;justify-content:flex-start">↺ Reiniciar partida</button>' : ""}
@@ -653,6 +686,7 @@
             const existing = state.roster.find((x) => x.id === p.id);
             if (existing) Object.assign(existing, p);
             else state.roster.push(p);
+            if (modal.joinGame && addParticipant(p.id)) { closeModal(); save(); state.ui.screen = "score"; render(); toast(p.name + " entrou na partida"); break; }
             closeModal(); save(); render(); break;
           }
           case "remove-player": {
@@ -660,6 +694,13 @@
             closeModal(); save(); render(); break;
           }
           case "toggle-reorder": state._reorder = !state._reorder; renderRoster(); break;
+          case "open-add-to-game": modal = { type: "addToGame" }; renderModal(); break;
+          case "join-existing": {
+            const pl = playerById(id);
+            if (addParticipant(id)) { closeModal(); save(); render(); toast((pl ? pl.name : "Jogador") + " entrou na partida"); }
+            break;
+          }
+          case "add-new-ingame": { const p = { id: uid(), name: "", photo: null }; modal = { type: "edit", player: p, isNew: true, joinGame: true }; renderModal(); break; }
           case "reorder-players": {
             closeModal();
             state.ui.screen = "roster";
