@@ -130,6 +130,20 @@
       .rrow.drag { opacity: .3; }
       .rrow.ghost { position: fixed; z-index: 80; margin: 0; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.55); opacity: .96; border-color: var(--gold); }
 
+      /* Histórico de mãos */
+      .hist-hand { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+      .hist-hand .hh { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+      .hist-hand .hh b { font-size: .95rem; }
+      .hist-hand .hh .w { color: var(--gold); font-size: .8rem; font-weight: 700; }
+      .hrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.05); }
+      .hrow:first-of-type { border-top: 0; }
+      .hrow .hn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .88rem; }
+      .hrow .hr { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; padding: 2px 7px; border-radius: 7px; border: 1px solid var(--line); flex: none; }
+      .hrow .hr.g { color: var(--gold); border-color: rgba(242,193,78,.5); }
+      .hrow .hr.l { color: var(--lose); border-color: rgba(255,107,107,.5); }
+      .hrow .hr.m { color: var(--dim); }
+      .hrow .hp { font-size: .82rem; font-variant-numeric: tabular-nums; color: var(--dim); flex: none; min-width: 58px; text-align: right; }
+
       /* Bottom action bar */
       .actionbar { flex: none; padding: 8px 14px calc(var(--sb) + 10px); display: flex; gap: 8px; background: linear-gradient(180deg, rgba(7,42,31,0), var(--felt-900) 46%); }
       .btn { appearance: none; border: none; border-radius: 12px; padding: 13px 16px; font-size: .96rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1; }
@@ -305,7 +319,9 @@
           p.points = Math.max(0, p.points + delta);
           if (p.points <= 0) p.eliminated = true;
         });
-        g.hands.push({ selected: selectedIds.slice(), winnerId, snapshot });
+        const after = {};
+        g.participants.forEach((p) => (after[p.playerId] = p.points));
+        g.hands.push({ selected: selectedIds.slice(), winnerId, snapshot, after });
         const alive = participantsAlive();
         if (alive.length <= 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; }
         save();
@@ -434,10 +450,11 @@
         if (!g) { state.ui.screen = "roster"; return renderRoster(); }
         const reorder = !!state._gameReorder && g.participants.length >= 2 && !g.finished;
         const top = Math.max(0, ...participantsAlive().map((p) => p.points));
+        const editable = !g.finished;
         const cards = g.participants.map((p) => {
           const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
           const leader = !p.eliminated && !g.finished && p.points === top && participantsAlive().length > 1;
-          return `<div class="card ${p.eliminated ? "out" : ""} ${leader ? "leader win" : ""}">
+          return `<div class="card ${p.eliminated ? "out" : ""} ${leader ? "leader win" : ""}" ${editable ? `data-act="edit-points" data-id="${esc(p.playerId)}"` : ""}>
             <div class="photo">${leader ? '<span class="badge g">líder</span>' : ""}${p.eliminated ? '<span class="badge l">fora</span>' : ""}${photoHtml(pl)}</div>
             <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
           </div>`;
@@ -453,8 +470,9 @@
               ? `<div class="section-h"><h2>Ordem da mesa</h2><span class="hint">arraste pela alça ⠿</span></div>
                  <div id="reorder-list" class="reorder-list">${scoreRowsHtml()}</div>
                  <div class="callout">Arraste os jogadores para definir a ordem da mesa. Fica salva na partida.</div>`
-              : `<div class="section-h"><h2>Placar</h2><span class="hint">${g.hands.length ? "Rodada " + g.hands.length : "começando"}</span></div>
-                 <div class="grid">${cards}</div>`}
+              : `<div class="section-h"><h2>Placar</h2>${g.hands.length ? `<button class="linkbtn" data-act="open-history">🕑 Histórico</button>` : `<span class="hint">começando</span>`}</div>
+                 <div class="grid">${cards}</div>
+                 ${editable ? '<div class="callout n">Toque num jogador para corrigir a pontuação.</div>' : ""}`}
           </div>
           <div class="actionbar">
             ${reorder
@@ -479,6 +497,8 @@
         else if (modal.type === "handWinner") el.innerHTML = modalHandWinner();
         else if (modal.type === "resumo") el.innerHTML = modalResumo();
         else if (modal.type === "addToGame") el.innerHTML = modalAddToGame();
+        else if (modal.type === "editPoints") el.innerHTML = modalEditPoints();
+        else if (modal.type === "history") el.innerHTML = modalHistory();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
       }
       function closeModal() { modal = null; const el = document.getElementById("backdrop"); if (el) el.remove(); }
@@ -601,15 +621,15 @@
         const g = state.game;
         const inIds = new Set(g ? g.participants.map((p) => p.playerId) : []);
         const avail = namedRoster().filter((p) => !inIds.has(p.id));
-        const pts = state.config.startingPoints;
+        const pts = entryPoints();
         const cards = avail.map((p) => `<div class="card" data-act="join-existing" data-id="${p.id}">
             <div class="photo"><span class="badge w">entra</span>${photoHtml(p)}</div>
-            <div class="foot"><span class="nm">${esc(p.name)}</span><span class="pt" style="color:var(--win)">+${pts}</span></div>
+            <div class="foot"><span class="nm">${esc(p.name)}</span><span class="pt" style="color:var(--win)">${pts}</span></div>
           </div>`).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
           <h3>Adicionar jogador à partida</h3>
           ${avail.length
-            ? `<div class="section-h"><h2 style="font-size:.85rem">Do elenco</h2><span class="hint">entra com ${pts} ${pts === 1 ? "ponto" : "pontos"}</span></div><div class="grid">${cards}</div>`
+            ? `<div class="section-h"><h2 style="font-size:.85rem">Do elenco</h2><span class="hint">entra com ${pts} ${pts === 1 ? "ponto" : "pontos"} (igual a quem está mais corrido)</span></div><div class="grid">${cards}</div>`
             : `<div class="empty" style="padding:14px">Todos do elenco já estão na partida.</div>`}
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Fechar</button>
@@ -618,20 +638,79 @@
         </div></div>`;
       }
 
+      function entryPoints() {
+        const alive = participantsAlive();
+        if (!alive.length) return state.config.startingPoints;
+        return Math.min(...alive.map((p) => p.points));
+      }
       function addParticipant(id) {
         const g = state.game;
         if (!g || g.finished) return false;
         if (g.participants.some((p) => p.playerId === id)) return false;
-        g.participants.push({ playerId: id, points: state.config.startingPoints, eliminated: false });
+        g.participants.push({ playerId: id, points: entryPoints(), eliminated: false });
         return true;
+      }
+
+      function modalEditPoints() {
+        const p = state.game.participants.find((x) => x.playerId === modal.id);
+        const pl = playerById(modal.id) || { id: modal.id, name: "?", photo: null };
+        const v = modal.points;
+        return `<div class="sheet" style="max-width:380px"><div class="pad">
+          <h3>Corrigir pontos</h3>
+          <div class="photo-pick" style="margin-bottom:16px">
+            <div class="prev">${photoHtml(pl)}</div>
+            <div><div style="font-weight:700;font-size:1.05rem">${esc(pl.name)}</div><div class="lab" style="color:var(--dim);font-size:.8rem">Ajuste manual da pontuação</div></div>
+          </div>
+          <div class="config" style="justify-content:center;margin-bottom:4px">
+            <div class="stepper" data-act="ep-step">
+              <button data-step="-1">−</button><span class="v">${v}</span><button data-step="1">+</button>
+            </div>
+          </div>
+          <div class="rules" style="text-align:center">${v <= 0 ? '<span class="k lose">0 = eliminado</span>' : "Zerar os pontos elimina o jogador."}</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
+            <button class="btn btn-primary" data-act="save-points">Salvar</button>
+          </div>
+        </div></div>`;
+      }
+
+      function modalHistory() {
+        const g = state.game;
+        const hands = g.hands;
+        const curMap = {};
+        g.participants.forEach((p) => (curMap[p.playerId] = p.points));
+        const ptOf = (m, id) => (m && m[id] != null ? (typeof m[id] === "object" ? m[id].points : m[id]) : null);
+        const blocks = hands.map((h, i) => {
+          const after = h.after || (i + 1 < hands.length ? hands[i + 1].snapshot : curMap);
+          const winnerPl = h.winnerId ? playerById(h.winnerId) : null;
+          const rows = g.participants.map((p) => {
+            const id = p.playerId;
+            const bs = h.snapshot[id];
+            if (!bs || bs.eliminated) return "";
+            const pl = playerById(id) || { name: "?" };
+            let label = "correu", cls = "m";
+            if (h.selected.includes(id)) { if (h.winnerId === id) { label = "ganhou"; cls = "g"; } else { label = "perdeu"; cls = "l"; } }
+            const before = bs.points;
+            const aft = ptOf(after, id);
+            return `<div class="hrow"><span class="hn">${esc(pl.name)}</span><span class="hr ${cls}">${label}</span><span class="hp">${before}${aft != null ? " → " + aft : ""}</span></div>`;
+          }).join("");
+          return `<div class="hist-hand"><div class="hh"><b>Mão ${i + 1}</b>${winnerPl ? `<span class="w">🏆 ${esc(winnerPl.name)}</span>` : ""}</div>${rows}</div>`;
+        }).reverse().join("");
+        return `<div class="sheet" style="max-width:520px"><div class="pad">
+          <h3>Histórico de mãos</h3>
+          ${hands.length ? blocks : '<div class="empty" style="padding:14px">Nenhuma mão jogada ainda.</div>'}
+          <div class="actionbar" style="padding:0;background:none;margin-top:6px"><button class="btn btn-primary" data-act="close-modal">Fechar</button></div>
+        </div></div>`;
       }
 
       function modalMenu() {
         const inGame = !!state.game;
         const activeGame = state.game && !state.game.finished;
+        const hasHands = state.game && state.game.hands.length;
         return `<div class="sheet" style="max-width:360px"><div class="pad">
           <h3>Menu</h3>
           <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
+            ${hasHands ? '<button class="btn btn-ghost" data-act="open-history" style="flex:1;justify-content:flex-start">🕑 Histórico de mãos</button>' : ""}
             ${activeGame ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
             <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
             <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
@@ -734,6 +813,29 @@
           }
           case "toggle-reorder": state._reorder = !state._reorder; renderRoster(); break;
           case "open-add-to-game": modal = { type: "addToGame" }; renderModal(); break;
+          case "open-history": modal = { type: "history" }; renderModal(); break;
+          case "edit-points": {
+            const p = state.game && state.game.participants.find((x) => x.playerId === id);
+            if (p) { modal = { type: "editPoints", id, points: p.points }; renderModal(); }
+            break;
+          }
+          case "ep-step": {
+            const b = e.target.closest("button[data-step]"); if (!b) break;
+            modal.points = Math.min(99, Math.max(0, modal.points + Number(b.getAttribute("data-step"))));
+            renderModal(); break;
+          }
+          case "save-points": {
+            const g = state.game;
+            const p = g && g.participants.find((x) => x.playerId === modal.id);
+            if (p) {
+              p.points = modal.points;
+              p.eliminated = modal.points <= 0;
+              const alive = participantsAlive();
+              if (alive.length <= 1 && g.participants.length > 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; }
+              else { g.finished = false; g.winnerId = null; }
+            }
+            closeModal(); save(); render(); break;
+          }
           case "join-existing": {
             const pl = playerById(id);
             if (addParticipant(id)) { closeModal(); save(); render(); toast((pl ? pl.name : "Jogador") + " entrou na partida"); }
