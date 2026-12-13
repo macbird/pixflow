@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0b3d2e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cachetão" />
+    <title>Cachetão — Placar</title>
+    <style>
+      :root {
+        --felt-900: #072a1f;
+        --felt-800: #0b3d2e;
+        --felt-600: #146d50;
+        --surface: #10241c;
+        --surface-2: #163228;
+        --surface-3: #1d4035;
+        --line: rgba(255, 255, 255, 0.1);
+        --text: #f2faf4;
+        --dim: #a9c6b7;
+        --mute: #7fa08f;
+        --gold: #f2c14e;
+        --gold-d: #cf9d2c;
+        --win: #35c77a;
+        --lose: #ff6b6b;
+        --sb: env(safe-area-inset-bottom, 0px);
+        --st: env(safe-area-inset-top, 0px);
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+        color: var(--text);
+        background: radial-gradient(130% 90% at 50% -10%, var(--felt-600), var(--felt-800) 46%, var(--felt-900));
+        background-attachment: fixed;
+        overflow: hidden;
+        user-select: none;
+      }
+      #app { height: 100%; display: flex; flex-direction: column; }
+
+      .topbar {
+        display: flex; align-items: center; gap: 10px;
+        padding: calc(var(--st) + 8px) 14px 8px;
+        flex: none;
+      }
+      .brand { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; }
+      .brand .logo { width: 30px; height: 30px; border-radius: 7px; flex: none; }
+      .brand h1 { font-size: 1.05rem; margin: 0; line-height: 1; }
+      .brand small { color: var(--dim); font-size: .64rem; letter-spacing: 1.4px; text-transform: uppercase; }
+      .iconbtn {
+        appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,.05);
+        color: var(--text); height: 38px; min-width: 38px; padding: 0 10px; border-radius: 10px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        font-size: .9rem; font-weight: 600; cursor: pointer;
+      }
+      .iconbtn:active { transform: scale(.95); }
+
+      .scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 14px 8px; }
+      .scroll::-webkit-scrollbar { width: 0; }
+
+      .section-h { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 2px 10px; }
+      .section-h h2 { margin: 0; font-size: .95rem; }
+      .section-h .hint { font-size: .76rem; color: var(--mute); }
+
+      /* Config stepper */
+      .config { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+      .config .lab { font-size: .86rem; color: var(--dim); }
+      .stepper { display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+      .stepper button { appearance: none; border: none; background: var(--surface-3); color: var(--text); width: 36px; height: 36px; font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+      .stepper .v { min-width: 44px; text-align: center; font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+      /* Grid of player cards */
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+      .card { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); position: relative; cursor: pointer; }
+      .card .photo { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0d1f18; display: grid; place-items: center; }
+      .card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .card .ini { font-size: 1.6rem; font-weight: 800; color: #0d1f18; }
+      .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; }
+      .card .foot .nm { font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .card .foot .pt { font-size: 1.05rem; font-weight: 800; color: var(--gold); flex: none; font-variant-numeric: tabular-nums; }
+      .card.muted { opacity: .5; }
+      .card.sel { border: 2px solid var(--win); }
+      .card.win { border: 2px solid var(--gold); }
+      .card.win .foot { background: rgba(242,193,78,.16); }
+      .card.out { opacity: .55; border-style: dashed; }
+      .card.leader { border-color: rgba(242,193,78,.6); }
+
+      .badge { position: absolute; top: 6px; left: 6px; font-size: .58rem; font-weight: 800; letter-spacing: .4px; padding: 2px 7px; border-radius: 7px; background: rgba(6,24,18,.82); border: 1px solid var(--line); text-transform: uppercase; }
+      .badge.g { color: var(--gold); border-color: rgba(242,193,78,.6); }
+      .badge.w { color: var(--win); border-color: rgba(53,199,122,.6); }
+      .badge.l { color: var(--lose); border-color: rgba(255,107,107,.6); }
+      .badge.m { color: var(--dim); }
+      .check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; color: #062017; font-weight: 900; font-size: .8rem; display: grid; place-items: center; background: var(--win); }
+      .check.gold { background: var(--gold); }
+
+      .add { border: 1.5px dashed rgba(242,193,78,.55); border-radius: 12px; aspect-ratio: 16/9; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--gold); gap: 2px; cursor: pointer; }
+      .add .pl { font-size: 1.5rem; line-height: 1; }
+      .add small { font-size: .68rem; color: var(--dim); }
+
+      .callout { font-size: .8rem; color: var(--dim); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-left: 3px solid var(--win); border-radius: 10px; padding: 9px 11px; margin-top: 12px; }
+      .callout.n { border-left-color: var(--mute); }
+
+      .empty { text-align: center; color: var(--mute); padding: 26px 10px; font-size: .9rem; }
+
+      /* Bottom action bar */
+      .actionbar { flex: none; padding: 8px 14px calc(var(--sb) + 10px); display: flex; gap: 8px; background: linear-gradient(180deg, rgba(7,42,31,0), var(--felt-900) 46%); }
+      .btn { appearance: none; border: none; border-radius: 12px; padding: 13px 16px; font-size: .96rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1; }
+      .btn:active { transform: scale(.98); }
+      .btn:disabled { opacity: .45; }
+      .btn-primary { background: linear-gradient(180deg, var(--gold), var(--gold-d)); color: #3a2c00; }
+      .btn-ghost { background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); flex: 0 0 auto; min-width: 48px; }
+
+      /* Overlay / modal */
+      .backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(3,18,13,.62); display: flex; align-items: center; justify-content: center; padding: 16px; }
+      .sheet { width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+      .sheet h3 { margin: 0 0 12px; font-size: 1.1rem; }
+      .sheet .pad { padding: 16px; }
+      .field { margin-bottom: 14px; }
+      .field label { display: block; font-size: .78rem; color: var(--dim); margin-bottom: 6px; }
+      .field input[type=text] { width: 100%; background: var(--surface); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px; font-size: 1rem; outline: none; }
+      .photo-pick { display: flex; align-items: center; gap: 12px; }
+      .photo-pick .prev { width: 96px; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #0d1f18; display: grid; place-items: center; border: 1px solid var(--line); flex: none; }
+      .photo-pick .prev img { width: 100%; height: 100%; object-fit: cover; }
+      .photo-pick .prev .ini { font-size: 1.3rem; font-weight: 800; color: #0d1f18; }
+      .row-opts { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; }
+      .toggle { width: 46px; height: 28px; border-radius: 14px; background: var(--surface-3); position: relative; cursor: pointer; border: 1px solid var(--line); flex: none; }
+      .toggle .k { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--mute); transition: all .15s; }
+      .toggle.on { background: rgba(53,199,122,.3); }
+      .toggle.on .k { left: 20px; background: var(--win); }
+
+      .winner-banner { text-align: center; padding: 20px 16px; background: linear-gradient(180deg, rgba(242,193,78,.18), var(--surface)); border: 1px solid rgba(242,193,78,.5); border-radius: 14px; margin-bottom: 12px; }
+      .winner-banner .t { font-size: 1.3rem; font-weight: 800; margin-top: 6px; }
+      .winner-banner .s { color: var(--dim); font-size: .85rem; }
+
+      .toast { position: fixed; left: 50%; bottom: calc(var(--sb) + 74px); transform: translateX(-50%); background: #0a1f17; border: 1px solid var(--line); padding: 10px 15px; border-radius: 11px; font-size: .86rem; z-index: 70; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+
+      /* Portrait rotate hint */
+      .rotate { display: none; }
+      @media (orientation: portrait) {
+        #app { display: none; }
+        .rotate {
+          display: flex; position: fixed; inset: 0; z-index: 90;
+          flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+          text-align: center; padding: 30px; color: var(--text);
+        }
+        .rotate .ph { width: 54px; height: 90px; border: 3px solid var(--gold); border-radius: 12px; animation: tilt 1.6s ease-in-out infinite; }
+        .rotate p { color: var(--dim); max-width: 280px; }
+      }
+      @keyframes tilt { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-90deg); } }
+
+      .rules { color: var(--dim); font-size: .82rem; line-height: 1.55; }
+      .rules .k { font-weight: 800; }
+      .rules .k.win { color: var(--win); } .rules .k.run { color: var(--gold); } .rules .k.lose { color: var(--lose); }
+    </style>
+  </head>
+  <body>
+    <div class="rotate">
+      <div class="ph"></div>
+      <h2>Gire o celular</h2>
+      <p>O Cachetão funciona na horizontal. Vire o aparelho pra deitar a tela.</p>
+    </div>
+    <div id="app"></div>
+    <input id="file-input" type="file" accept="image/*" capture="environment" style="display:none" />
+    <input id="import-input" type="file" accept="application/json,.json" style="display:none" />
+
+    <script>
+      "use strict";
+
+      const MAX = 12;
+      const DEFAULT = () => ({
+        roster: [],
+        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false },
+        game: null,
+        ui: { screen: "roster" },
+      });
+
+      let state = DEFAULT();
+      let modal = null; // { type, ... }
+      let draft = null; // hand draft { selected:Set, winnerId }
+
+      /* ---------------- IndexedDB (fallback localStorage) ---------------- */
+      function openDB() {
+        return new Promise((res, rej) => {
+          const q = indexedDB.open("cachetao", 1);
+          q.onupgradeneeded = () => q.result.createObjectStore("kv");
+          q.onsuccess = () => res(q.result);
+          q.onerror = () => rej(q.error);
+        });
+      }
+      async function dbSet(k, v) {
+        try {
+          const db = await openDB();
+          await new Promise((res, rej) => {
+            const t = db.transaction("kv", "readwrite");
+            t.objectStore("kv").put(v, k);
+            t.oncomplete = () => res();
+            t.onerror = () => rej(t.error);
+          });
+        } catch {
+          try { localStorage.setItem("cachetao:" + k, JSON.stringify(v)); } catch {}
+        }
+      }
+      async function dbGet(k) {
+        try {
+          const db = await openDB();
+          return await new Promise((res, rej) => {
+            const t = db.transaction("kv", "readonly");
+            const r = t.objectStore("kv").get(k);
+            r.onsuccess = () => res(r.result);
+            r.onerror = () => rej(r.error);
+          });
+        } catch {
+          try { return JSON.parse(localStorage.getItem("cachetao:" + k)); } catch { return null; }
+        }
+      }
+
+      let saveTimer = null;
+      function save() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => { dbSet("state", state); }, 120);
+      }
+
+      /* ---------------- Utils ---------------- */
+      const uid = () => "x" + Math.random().toString(36).slice(2, 9);
+      const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const buzz = (ms) => { if (navigator.vibrate) navigator.vibrate(ms); };
+
+      const PALETTE = ["#35c77a", "#f2c14e", "#5aa9e6", "#e86a92", "#b79cff", "#f29e4e", "#4ec9b0", "#e6c84e"];
+      function colorFor(id) {
+        let h = 0;
+        for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        return PALETTE[h % PALETTE.length];
+      }
+      function initials(name) {
+        const p = name.trim().split(/\s+/).filter(Boolean);
+        if (!p.length) return "?";
+        return (p[0][0] + (p[1] ? p[1][0] : "")).toUpperCase();
+      }
+      function photoHtml(pl, cls) {
+        if (pl.photo) return `<img src="${pl.photo}" alt="" />`;
+        return `<div class="${cls || "ini"}" style="background:${colorFor(pl.id)};width:100%;height:100%;display:grid;place-items:center;color:#0d1f18;font-weight:800">${esc(initials(pl.name))}</div>`;
+      }
+
+      function resizeImage(file, max = 560) {
+        return new Promise((res) => {
+          const r = new FileReader();
+          r.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              // Recorta em 16:9 cobrindo o quadro.
+              const targetRatio = 16 / 9;
+              let sw = img.width, sh = Math.round(sw / targetRatio);
+              if (sh > img.height) { sh = img.height; sw = Math.round(sh * targetRatio); }
+              const sx = Math.round((img.width - sw) / 2), sy = Math.round((img.height - sh) / 2);
+              const w = Math.min(max, sw), h = Math.round(w / targetRatio);
+              const c = document.createElement("canvas");
+              c.width = w; c.height = h;
+              c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+              res(c.toDataURL("image/jpeg", 0.82));
+            };
+            img.onerror = () => res(null);
+            img.src = r.result;
+          };
+          r.onerror = () => res(null);
+          r.readAsDataURL(file);
+        });
+      }
+
+      /* ---------------- Game helpers ---------------- */
+      const namedRoster = () => state.roster.filter((p) => p.name.trim());
+      function participantsAlive() {
+        return state.game ? state.game.participants.filter((p) => !p.eliminated) : [];
+      }
+      function playerById(id) { return state.roster.find((p) => p.id === id); }
+
+      function startGame(selectedIds) {
+        state.game = {
+          participants: selectedIds.map((id) => ({ playerId: id, points: state.config.startingPoints, eliminated: false })),
+          hands: [],
+          finished: false,
+          winnerId: null,
+        };
+        state.ui.screen = "score";
+        save(); render();
+      }
+
+      function applyHand(selectedIds, winnerId) {
+        const g = state.game;
+        const snapshot = {};
+        g.participants.forEach((p) => (snapshot[p.playerId] = { points: p.points, eliminated: p.eliminated }));
+        g.participants.forEach((p) => {
+          if (p.eliminated) return;
+          let delta;
+          if (selectedIds.includes(p.playerId)) delta = p.playerId === winnerId ? 0 : -state.config.loseVal;
+          else delta = -state.config.runVal;
+          p.points = Math.max(0, p.points + delta);
+          if (p.points <= 0) p.eliminated = true;
+        });
+        g.hands.push({ selected: selectedIds.slice(), winnerId, snapshot });
+        const alive = participantsAlive();
+        if (alive.length <= 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; }
+        save();
+      }
+
+      function undoHand() {
+        const g = state.game;
+        if (!g || !g.hands.length) return;
+        const last = g.hands.pop();
+        g.participants.forEach((p) => {
+          const s = last.snapshot[p.playerId];
+          if (s) { p.points = s.points; p.eliminated = s.eliminated; }
+        });
+        g.finished = false; g.winnerId = null;
+        save(); render();
+      }
+
+      /* ---------------- Render ---------------- */
+      const app = document.getElementById("app");
+      const LOGO = `<svg class="logo" viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#f2c14e"/><path d="M24 12c3 4 8 6 8 11a8 8 0 0 1-16 0c0-5 5-7 8-11Z" fill="#b3131f"/><path d="M22 27h4l2 9h-8Z" fill="#b3131f"/></svg>`;
+
+      function topbar(opts) {
+        const right = (opts && opts.right) || "";
+        return `<div class="topbar">
+          <div class="brand">${LOGO}<div><h1>Cachetão</h1><small>${opts && opts.sub ? esc(opts.sub) : "Placar da mesa"}</small></div></div>
+          <button class="iconbtn" data-act="fullscreen" aria-label="Tela cheia">⛶</button>
+          ${right}
+        </div>`;
+      }
+
+      function render() {
+        const s = state.ui.screen;
+        if (s === "roster") renderRoster();
+        else if (s === "newgame") renderNewGame();
+        else renderScore();
+        if (modal) renderModal();
+      }
+
+      function renderRoster() {
+        const ready = namedRoster().length >= 2;
+        const cards = state.roster.map((p) => `
+          <div class="card" data-act="edit-player" data-id="${p.id}">
+            <div class="photo"><span class="badge m">perfil</span>${photoHtml(p)}</div>
+            <div class="foot"><span class="nm">${esc(p.name) || "<i>sem nome</i>"}</span><span class="pt" style="color:var(--dim);font-size:.8rem">editar</span></div>
+          </div>`).join("");
+        const addCard = state.roster.length < MAX
+          ? `<div class="add" data-act="add-player"><div class="pl">+</div><small>foto + nome</small></div>` : "";
+        app.innerHTML = `
+          ${topbar({ right: `<button class="iconbtn" data-act="menu">⋯</button>`, sub: "Elenco" })}
+          <div class="scroll">
+            <div class="section-h"><h2>Jogadores</h2><span class="hint">${state.roster.length}/${MAX}</span></div>
+            ${state.roster.length ? `<div class="grid">${cards}${addCard}</div>` : `<div class="empty">Cadastre os jogadores (foto + nome).<br>Fica salvo pra todas as partidas.</div><div class="grid">${addCard}</div>`}
+            <div class="callout">Toque num jogador pra editar foto/nome. O cadastro fica salvo no aparelho.</div>
+          </div>
+          <div class="actionbar">
+            <button class="btn btn-primary" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo jogo</button>
+          </div>`;
+      }
+
+      function renderNewGame() {
+        if (!state._sel) state._sel = new Set(namedRoster().map((p) => p.id));
+        const sel = state._sel;
+        const cards = namedRoster().map((p) => {
+          const on = sel.has(p.id);
+          return `<div class="card ${on ? "sel" : "muted"}" data-act="toggle-part" data-id="${p.id}">
+            <div class="photo">${on ? '<span class="check">✓</span>' : ""}${photoHtml(p)}</div>
+            <div class="foot"><span class="nm">${esc(p.name)}</span><span class="pt">${on ? state.config.startingPoints : '<span style="color:var(--mute);font-size:.8rem">fora</span>'}</span></div>
+          </div>`;
+        }).join("");
+        const canStart = sel.size >= 2;
+        app.innerHTML = `
+          ${topbar({ right: `<button class="iconbtn" data-act="to-roster">Elenco</button>`, sub: "Novo jogo" })}
+          <div class="scroll">
+            <div class="config">
+              <span class="lab">Pontos iniciais</span>
+              <div class="stepper" data-act="points">
+                <button data-step="-1">−</button><span class="v">${state.config.startingPoints}</span><button data-step="1">+</button>
+              </div>
+              <button class="iconbtn" data-act="open-options">⚙ Opções</button>
+            </div>
+            <div class="section-h"><h2>Quem entra na partida?</h2><span class="hint">${sel.size} selecionados</span></div>
+            <div class="grid">${cards}</div>
+          </div>
+          <div class="actionbar">
+            <button class="btn btn-primary" data-act="start-game" ${canStart ? "" : "disabled"}>Iniciar jogo</button>
+          </div>`;
+      }
+
+      function renderScore() {
+        const g = state.game;
+        if (!g) { state.ui.screen = "roster"; return renderRoster(); }
+        const ordered = [...g.participants].sort((a, b) => (a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : b.points - a.points));
+        const top = Math.max(0, ...participantsAlive().map((p) => p.points));
+        const cards = ordered.map((p) => {
+          const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
+          const leader = !p.eliminated && !g.finished && p.points === top && participantsAlive().length > 1;
+          return `<div class="card ${p.eliminated ? "out" : ""} ${leader ? "leader win" : ""}">
+            <div class="photo">${leader ? '<span class="badge g">líder</span>' : ""}${p.eliminated ? '<span class="badge l">fora</span>' : ""}${photoHtml(pl)}</div>
+            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
+          </div>`;
+        }).join("");
+        const winnerPart = g.finished ? g.participants.find((p) => p.playerId === g.winnerId) : null;
+        const winner = winnerPart ? playerById(winnerPart.playerId) : null;
+        const winnerPts = winnerPart ? winnerPart.points : 0;
+        app.innerHTML = `
+          ${topbar({ right: `<button class="iconbtn" data-act="menu">⋯</button>`, sub: "Mão " + g.hands.length })}
+          <div class="scroll">
+            ${winner ? `<div class="winner-banner"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
+            <div class="section-h"><h2>Placar</h2><span class="hint">${g.hands.length ? "Rodada " + g.hands.length : "começando"}</span></div>
+            <div class="grid">${cards}</div>
+          </div>
+          <div class="actionbar">
+            <button class="btn btn-ghost" data-act="to-roster" title="Elenco">⌂</button>
+            <button class="btn btn-ghost" data-act="undo" title="Desfazer" ${g.hands.length ? "" : "disabled"}>↶</button>
+            ${g.finished
+              ? `<button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
+              : `<button class="btn btn-primary" data-act="new-hand">+ Nova mão</button>`}
+          </div>`;
+      }
+
+      /* ---------------- Modals ---------------- */
+      function renderModal() {
+        let el = document.getElementById("backdrop");
+        if (!el) { el = document.createElement("div"); el.id = "backdrop"; el.className = "backdrop"; document.body.appendChild(el); }
+        if (modal.type === "edit") el.innerHTML = modalEdit();
+        else if (modal.type === "options") el.innerHTML = modalOptions();
+        else if (modal.type === "handSelect") el.innerHTML = modalHandSelect();
+        else if (modal.type === "handWinner") el.innerHTML = modalHandWinner();
+        else if (modal.type === "resumo") el.innerHTML = modalResumo();
+        else if (modal.type === "menu") el.innerHTML = modalMenu();
+      }
+      function closeModal() { modal = null; const el = document.getElementById("backdrop"); if (el) el.remove(); }
+
+      function modalEdit() {
+        const p = modal.player;
+        return `<div class="sheet"><div class="pad">
+          <h3>${modal.isNew ? "Novo jogador" : "Editar jogador"}</h3>
+          <div class="field"><label>Foto</label>
+            <div class="photo-pick">
+              <div class="prev">${photoHtml(p)}</div>
+              <button class="iconbtn" data-act="pick-photo">📷 Câmera / galeria</button>
+              ${p.photo ? '<button class="iconbtn" data-act="clear-photo">Remover foto</button>' : ""}
+            </div>
+          </div>
+          <div class="field"><label>Nome</label>
+            <input type="text" id="edit-name" maxlength="18" placeholder="Nome do jogador" value="${esc(p.name)}" />
+          </div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:4px">
+            ${modal.isNew ? "" : '<button class="btn btn-ghost" data-act="remove-player" style="flex:0 0 auto;color:var(--lose)">Excluir</button>'}
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
+            <button class="btn btn-primary" data-act="save-player">Salvar</button>
+          </div>
+        </div></div>`;
+      }
+
+      function modalOptions() {
+        const c = state.config;
+        const step = (label, key, min, max) => `
+          <div class="row-opts"><span class="lab">${label}</span>
+          <div class="stepper" data-act="opt-step" data-key="${key}" data-min="${min}" data-max="${max}">
+            <button data-step="-1">−</button><span class="v">${c[key]}</span><button data-step="1">+</button>
+          </div></div>`;
+        return `<div class="sheet"><div class="pad">
+          <h3>Opções</h3>
+          ${step("Pontos iniciais", "startingPoints", 1, 50)}
+          ${step("Correu perde", "runVal", 0, 10)}
+          ${step("Perdeu perde", "loseVal", 0, 10)}
+          <div class="row-opts"><span class="lab">Recompra de vida</span>
+            <div class="toggle ${c.buyback ? "on" : ""}" data-act="toggle-buyback"><div class="k"></div></div>
+          </div>
+          <div class="rules" style="margin-top:8px"><span class="k win">Ganhou</span> mantém · <span class="k run">Correu</span> −${c.runVal} · <span class="k lose">Perdeu</span> −${c.loseVal}</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px"><button class="btn btn-primary" data-act="close-modal">Pronto</button></div>
+        </div></div>`;
+      }
+
+      function modalHandSelect() {
+        const sel = draft.selected;
+        const cards = participantsAlive().map((p) => {
+          const pl = playerById(p.playerId);
+          const on = sel.has(p.playerId);
+          return `<div class="card ${on ? "sel" : "muted"}" data-act="toggle-play" data-id="${p.playerId}">
+            <div class="photo">${on ? '<span class="badge w">joga</span><span class="check">✓</span>' : '<span class="badge m">corre</span>'}${photoHtml(pl)}</div>
+            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt" style="${on ? "color:var(--win);font-size:.82rem" : "color:var(--lose);font-size:.9rem"}">${on ? "joga" : "−" + state.config.runVal}</span></div>
+          </div>`;
+        }).join("");
+        return `<div class="sheet" style="max-width:560px"><div class="pad">
+          <h3>Quem vai jogar esta mão?</h3>
+          <div class="grid">${cards}</div>
+          <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s).</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
+            <button class="btn btn-primary" data-act="to-winner" ${sel.size >= 1 ? "" : "disabled"}>Continuar</button>
+          </div>
+        </div></div>`;
+      }
+
+      function modalHandWinner() {
+        const ids = [...draft.selected];
+        const cards = ids.map((id) => {
+          const pl = playerById(id);
+          const win = draft.winnerId === id;
+          return `<div class="card ${win ? "win" : ""}" data-act="pick-winner" data-id="${id}">
+            <div class="photo">${win ? '<span class="badge g">vence</span><span class="check gold">✓</span>' : '<span class="badge l">perde</span>'}${photoHtml(pl)}</div>
+            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt" style="${win ? "" : "color:var(--lose)"}">${win ? "mantém" : "−" + state.config.loseVal}</span></div>
+          </div>`;
+        }).join("");
+        return `<div class="sheet" style="max-width:560px"><div class="pad">
+          <h3>Quem ganhou a mão?</h3>
+          <div class="grid">${cards}</div>
+          <div class="callout n">Marque o vencedor — os outros da disputa perdem ${state.config.loseVal}.</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="back-select" style="flex:1">Voltar</button>
+            <button class="btn btn-primary" data-act="apply-hand" ${draft.winnerId ? "" : "disabled"}>Aplicar mão</button>
+          </div>
+        </div></div>`;
+      }
+
+      function modalResumo() {
+        const g = state.game;
+        const last = g.hands[g.hands.length - 1];
+        if (!last) { closeModal(); return ""; }
+        const cards = [...g.participants]
+          .sort((a, b) => b.points - a.points)
+          .map((p) => {
+            const pl = playerById(p.playerId);
+            const before = last.snapshot[p.playerId];
+            let note = "correu", kind = "m";
+            if (last.selected.includes(p.playerId)) {
+              if (last.winnerId === p.playerId) { note = "ganhou"; kind = "g"; }
+              else { note = "perdeu"; kind = "l"; }
+            }
+            const changed = before && before.points !== p.points;
+            return `<div class="card ${kind === "g" ? "win" : ""}">
+              <div class="photo"><span class="badge ${kind === "g" ? "g" : kind === "l" ? "l" : "m"}">${note}</span>${photoHtml(pl)}</div>
+              <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt">${p.points}${changed ? "" : ""}</span></div>
+            </div>`;
+          }).join("");
+        return `<div class="sheet" style="max-width:560px"><div class="pad">
+          <h3>Resumo da mão ${g.hands.length}</h3>
+          <div class="grid">${cards}</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="undo-close" style="flex:1">Desfazer</button>
+            <button class="btn btn-primary" data-act="close-modal">Fechar</button>
+          </div>
+        </div></div>`;
+      }
+
+      function modalMenu() {
+        const inGame = !!state.game;
+        return `<div class="sheet" style="max-width:360px"><div class="pad">
+          <h3>Menu</h3>
+          <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
+            <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
+            ${inGame ? '<button class="btn btn-ghost" data-act="reset-game" style="flex:1;justify-content:flex-start">↺ Reiniciar partida</button>' : ""}
+            <button class="btn btn-ghost" data-act="export" style="flex:1;justify-content:flex-start">⇩ Exportar backup</button>
+            <button class="btn btn-ghost" data-act="import" style="flex:1;justify-content:flex-start">⇧ Importar backup</button>
+            <button class="btn btn-primary" data-act="close-modal" style="flex:1">Fechar</button>
+          </div>
+        </div></div>`;
+      }
+
+      function toast(msg) {
+        const prev = document.querySelector(".toast"); if (prev) prev.remove();
+        const el = document.createElement("div"); el.className = "toast"; el.textContent = msg;
+        document.body.appendChild(el); setTimeout(() => el.remove(), 2200);
+      }
+
+      /* ---------------- Fullscreen / orientation ---------------- */
+      function toggleFullscreen() {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          const req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (req) Promise.resolve(req.call(el)).then(lockLandscape).catch(() => {});
+        } else {
+          (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
+        }
+      }
+      function lockLandscape() {
+        try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); } catch {}
+      }
+
+      /* ---------------- Backup ---------------- */
+      function exportBackup() {
+        const data = JSON.stringify({ app: "cachetao", v: 1, state }, null, 2);
+        const blob = new Blob([data], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "cachetao-backup.json"; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast("Backup exportado");
+      }
+      function importBackup(file) {
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const obj = JSON.parse(r.result);
+            const s = obj && obj.state ? obj.state : obj;
+            if (!s || !Array.isArray(s.roster)) throw 0;
+            state = Object.assign(DEFAULT(), s);
+            state._sel = null; modal = null; draft = null;
+            save(); render(); toast("Backup importado");
+          } catch { toast("Arquivo inválido"); }
+        };
+        r.readAsText(file);
+      }
+
+      /* ---------------- Photo input wiring ---------------- */
+      const fileInput = document.getElementById("file-input");
+      fileInput.addEventListener("change", async () => {
+        const f = fileInput.files && fileInput.files[0];
+        fileInput.value = "";
+        if (!f || !modal || modal.type !== "edit") return;
+        const data = await resizeImage(f);
+        if (data) { modal.player.photo = data; renderModal(); }
+      });
+      const importInput = document.getElementById("import-input");
+      importInput.addEventListener("change", () => {
+        const f = importInput.files && importInput.files[0]; importInput.value = "";
+        if (f) importBackup(f);
+      });
+
+      /* ---------------- Events ---------------- */
+      document.addEventListener("click", (e) => {
+        const t = e.target.closest("[data-act]");
+        if (!t) return;
+        const act = t.getAttribute("data-act");
+        const idEl = t.closest("[data-id]");
+        const id = idEl ? idEl.getAttribute("data-id") : null;
+
+        switch (act) {
+          case "fullscreen": toggleFullscreen(); if (modal && modal.type === "menu") closeModal(); break;
+          case "menu": modal = { type: "menu" }; renderModal(); break;
+          case "close-modal": closeModal(); render(); break;
+
+          /* roster */
+          case "add-player": { const p = { id: uid(), name: "", photo: null }; modal = { type: "edit", player: p, isNew: true }; renderModal(); break; }
+          case "edit-player": { const p = playerById(id); if (p) { modal = { type: "edit", player: JSON.parse(JSON.stringify(p)), isNew: false }; renderModal(); } break; }
+          case "pick-photo": fileInput.click(); break;
+          case "clear-photo": if (modal) { modal.player.photo = null; renderModal(); } break;
+          case "save-player": {
+            const input = document.getElementById("edit-name");
+            if (input) modal.player.name = input.value;
+            const p = modal.player;
+            if (!p.name.trim()) { toast("Dê um nome ao jogador"); break; }
+            const existing = state.roster.find((x) => x.id === p.id);
+            if (existing) Object.assign(existing, p);
+            else state.roster.push(p);
+            closeModal(); save(); render(); break;
+          }
+          case "remove-player": {
+            state.roster = state.roster.filter((x) => x.id !== modal.player.id);
+            closeModal(); save(); render(); break;
+          }
+
+          /* newgame */
+          case "to-newgame": state._sel = null; state.ui.screen = "newgame"; render(); break;
+          case "to-roster": state.ui.screen = "roster"; render(); break;
+          case "toggle-part": { if (!state._sel) state._sel = new Set(); state._sel.has(id) ? state._sel.delete(id) : state._sel.add(id); buzz(6); renderNewGame(); break; }
+          case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); renderNewGame(); break; }
+          case "open-options": modal = { type: "options" }; renderModal(); break;
+          case "opt-step": {
+            const b = e.target.closest("button[data-step]"); if (!b) break;
+            const key = t.getAttribute("data-key"); const min = +t.getAttribute("data-min"); const max = +t.getAttribute("data-max");
+            state.config[key] = Math.min(max, Math.max(min, state.config[key] + Number(b.getAttribute("data-step"))));
+            save(); renderModal(); break;
+          }
+          case "toggle-buyback": state.config.buyback = !state.config.buyback; save(); renderModal(); break;
+          case "start-game": { const ids = namedRoster().map((p) => p.id).filter((x) => state._sel.has(x)); if (ids.length >= 2) startGame(ids); break; }
+
+          /* score */
+          case "new-hand": {
+            draft = { selected: new Set(participantsAlive().map((p) => p.playerId)), winnerId: null };
+            modal = { type: "handSelect" }; renderModal(); break;
+          }
+          case "toggle-play": { draft.selected.has(id) ? draft.selected.delete(id) : draft.selected.add(id); buzz(6); renderModal(); break; }
+          case "to-winner": {
+            if (draft.selected.size === 1) { applyHand([...draft.selected], [...draft.selected][0]); modal = { type: "resumo" }; renderModal(); render(); break; }
+            modal = { type: "handWinner" }; renderModal(); break;
+          }
+          case "back-select": modal = { type: "handSelect" }; renderModal(); break;
+          case "pick-winner": draft.winnerId = id; buzz(6); renderModal(); break;
+          case "apply-hand": {
+            if (!draft.winnerId) break;
+            applyHand([...draft.selected], draft.winnerId);
+            modal = { type: "resumo" }; renderModal(); render(); buzz(18); break;
+          }
+          case "undo": undoHand(); break;
+          case "undo-close": closeModal(); undoHand(); break;
+          case "reset-game": {
+            if (confirm("Reiniciar a partida? O placar atual será zerado.")) {
+              state.game.participants.forEach((p) => { p.points = state.config.startingPoints; p.eliminated = false; });
+              state.game.hands = []; state.game.finished = false; state.game.winnerId = null;
+              closeModal(); save(); render();
+            }
+            break;
+          }
+          case "new-game-again": state.ui.screen = "newgame"; state._sel = null; render(); break;
+
+          /* backup */
+          case "export": exportBackup(); break;
+          case "import": importInput.click(); break;
+        }
+      });
+
+      // Fecha modal tocando no fundo.
+      document.addEventListener("click", (e) => { if (e.target.id === "backdrop") { closeModal(); render(); } });
+
+      // Pede tela cheia no primeiro toque (quando suportado sem atrito).
+      let askedFs = false;
+      document.addEventListener("pointerdown", () => { if (askedFs) return; askedFs = true; }, { once: false });
+
+      /* ---------------- Manifest (inline, para "adicionar à tela inicial") ---------------- */
+      try {
+        const icon =
+          "data:image/svg+xml," +
+          encodeURIComponent(
+            `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='#0b3d2e'/><rect x='150' y='120' width='212' height='290' rx='24' fill='#f2f7f4'/><path d='M256 160c22 30 60 46 60 82a60 60 0 0 1-120 0c0-36 38-52 60-82Z' fill='#b3131f'/></svg>`
+          );
+        const manifest = {
+          name: "Cachetão — Placar",
+          short_name: "Cachetão",
+          start_url: ".",
+          scope: ".",
+          display: "fullscreen",
+          orientation: "landscape",
+          background_color: "#072a1f",
+          theme_color: "#0b3d2e",
+          lang: "pt-BR",
+          icons: [{ src: icon, sizes: "512x512", type: "image/svg+xml", purpose: "any" }],
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const link = document.createElement("link");
+        link.rel = "manifest";
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+        const fav = document.createElement("link");
+        fav.rel = "icon"; fav.href = icon; document.head.appendChild(fav);
+      } catch {}
+
+      /* ---------------- Boot ---------------- */
+      (async () => {
+        const saved = await dbGet("state");
+        if (saved && Array.isArray(saved.roster)) {
+          state = Object.assign(DEFAULT(), saved);
+          state.config = Object.assign(DEFAULT().config, saved.config || {});
+          state.ui = saved.ui || { screen: state.game ? "score" : "roster" };
+          state._sel = null;
+        }
+        render();
+      })();
+    </script>
+  </body>
+</html>

@@ -1,43 +1,49 @@
-# Placar de Cachetão
+# Cachetão — Placar (app em arquivo único)
 
-App mobile (PWA) para marcar as pontuações de uma mesa de **cachetão** (cacheta). Funciona offline, pode ser instalado na tela inicial do celular e guarda a partida automaticamente no próprio aparelho.
+App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um único arquivo** (`cachetao.html`), **sem servidor, sem build e sem internet**: funciona 100% offline no celular e salva tudo no próprio aparelho.
 
-## Funcionalidades
+> Projetado para uso **na horizontal** (landscape) e em **tela cheia**.
 
-- Cadastro de **até 12 jogadores** (mínimo 2), com nome e naipe.
-- **Pontos iniciais** configuráveis (padrão: 10) — cada jogador começa com esse total.
-- Pontuação por rodada seguindo as regras da mesa:
-  - **Ganhou** → mantém os pontos (0)
-  - **Correu** → perde **1** ponto (−1)
-  - **Perdeu** → perde **2** pontos (−2)
-- Jogador que **zera** os pontos é eliminado automaticamente. Vence quem sobrar.
-- Placar ordenado, destaque do líder 👑, histórico de rodadas e **desfazer** última rodada.
-- Correção manual de pontos (toque no jogador no placar) e reinício da partida.
-- Salva o estado no `localStorage` (continua de onde parou ao reabrir).
+## Como usar no celular
 
-## Como rodar localmente
+1. Passe o arquivo `cachetao.html` para o celular (e-mail, WhatsApp, cabo, nuvem…) e abra no navegador — **ou** sirva a pasta e abra pela rede local (veja abaixo).
+2. Gire o celular na **horizontal**.
+3. Toque no botão **⛶** (tela cheia). No Android instalado, ele trava na horizontal; no iPhone, o Safari não força a rotação, então aparece um aviso "gire o celular" quando estiver em pé.
+4. (Opcional) Use **"Adicionar à tela inicial"** para abrir como app, em tela cheia.
 
-É um app estático, sem build. Basta servir a pasta por HTTP (o service worker exige `http(s)`):
+## Fluxo
+
+1. **Cadastro (elenco):** cadastre cada jogador com **foto + nome** (até 12). Fica salvo pra todas as partidas.
+2. **Novo jogo:** escolha quem entra e os **pontos iniciais** (em "Opções" dá pra ajustar os valores de correu/perdeu e ligar a recompra de vida).
+3. **Placar:** pontuação atual em cards 16:9, líder em destaque.
+4. **Nova mão → Quem joga:** selecione quem entra na mão; quem fica de fora **corre (−1)** automaticamente.
+5. **Quem ganhou:** marque o **vencedor** (mantém os pontos); os outros da disputa **perdem −2**.
+6. **Resumo:** mostra o que cada um fez e os novos pontos (dá pra **desfazer**).
+7. **Fim de jogo:** quando sobra um, aparece o **campeão**.
+
+### Regras de pontuação
+
+- **Ganhou** → mantém os pontos
+- **Correu** → −1
+- **Perdeu** → −2
+- Quem zera é **eliminado**; vence o último de pé.
+
+## Persistência
+
+- **Salvamento automático** a cada ação no **IndexedDB** do navegador (recarregou/fechou → continua de onde parou).
+- As **fotos** são redimensionadas/recortadas em 16:9 antes de salvar, pra ficar leve.
+- **Backup:** menu **⋯ → Exportar/Importar** gera/restaura um arquivo `.json` com elenco e partida (rede de segurança caso limpe os dados do navegador ou troque de aparelho).
+
+## Rodar localmente (opcional, para testar no desktop)
 
 ```bash
 cd apps/cachetao
-python3 -m http.server 4173
-# abra http://localhost:4173 no navegador (de preferência no modo responsivo/celular)
+python3 -m http.server 4180
+# abra http://localhost:4180/cachetao.html (use o modo responsivo na horizontal)
 ```
 
-## Instalar no celular
+Obs.: o `localStorage`/IndexedDB funciona melhor servido por `http(s)` do que por `file://` em alguns navegadores.
 
-Abra a URL no Chrome (Android) ou Safari (iOS) e use **"Adicionar à tela inicial"**. O app passa a abrir em tela cheia e funciona sem internet.
+## Especificação completa
 
-## Estrutura
-
-```
-apps/cachetao/
-├── index.html            # marcação + template do naipe
-├── styles.css            # tema "mesa de feltro", mobile-first
-├── app.js                # estado, regras de pontuação e render (sem dependências)
-├── manifest.webmanifest  # metadados do PWA
-├── sw.js                 # service worker (cache offline)
-├── icon.svg              # ícone do app
-└── icon-maskable.svg     # ícone maskable (Android)
-```
+Decisões, modelo de dados e mockups das telas: [`docs/cachetao/README.md`](../../docs/cachetao/README.md).

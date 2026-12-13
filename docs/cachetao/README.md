@@ -2,7 +2,7 @@
 
 Documento de planejamento do aplicativo mobile para marcar a pontuação de uma mesa de **cachetão** (cacheta). Reúne as decisões já fechadas com o cliente, o fluxo de telas (com mockups renderizados) e o modelo de dados, para servir de base quando formos implementar.
 
-> Status: **planejamento aprovado**. Existe um protótipo inicial em [`apps/cachetao/`](../../apps/cachetao) (fluxo antigo, placar simples). A implementação final deve seguir **este** documento — cadastro pré-jogo + cards 16:9 com foto.
+> Status: **implementado**. O app vive em [`apps/cachetao/cachetao.html`](../../apps/cachetao/cachetao.html) — arquivo único, offline, horizontal, com cadastro pré-jogo + cards 16:9 com foto, seguindo este documento. Os mockups abaixo estão em **retrato**; o app final é **horizontal** (os cards ficam em fileira).
 
 ---
 
