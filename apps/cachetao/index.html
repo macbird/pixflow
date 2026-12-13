@@ -561,6 +561,7 @@
         return `<div class="sheet" style="max-width:360px"><div class="pad">
           <h3>Menu</h3>
           <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
+            <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
             <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
             ${inGame ? '<button class="btn btn-ghost" data-act="reset-game" style="flex:1;justify-content:flex-start">↺ Reiniciar partida</button>' : ""}
             <button class="btn btn-ghost" data-act="export" style="flex:1;justify-content:flex-start">⇩ Exportar backup</button>
@@ -659,6 +660,13 @@
             closeModal(); save(); render(); break;
           }
           case "toggle-reorder": state._reorder = !state._reorder; renderRoster(); break;
+          case "reorder-players": {
+            closeModal();
+            state.ui.screen = "roster";
+            if (state.roster.length >= 2) { state._reorder = true; }
+            else { state._reorder = false; toast("Cadastre ao menos 2 jogadores para reordenar"); }
+            render(); break;
+          }
           case "move-player": {
             const dir = Number(t.getAttribute("data-dir"));
             const i = state.roster.findIndex((x) => x.id === id);
