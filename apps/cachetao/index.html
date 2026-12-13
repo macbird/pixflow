@@ -107,6 +107,16 @@
 
       .empty { text-align: center; color: var(--mute); padding: 26px 10px; font-size: .9rem; }
 
+      .linkbtn { appearance: none; background: rgba(242,193,78,.12); border: 1px solid rgba(242,193,78,.4); color: var(--gold); font-size: .78rem; font-weight: 700; cursor: pointer; padding: 6px 11px; border-radius: 9px; }
+      .linkbtn:active { transform: scale(.96); }
+      .card.reordering { cursor: default; border-color: rgba(242,193,78,.45); }
+      .card .foot.ord { gap: 5px; padding: 6px; }
+      .card .foot.ord .nm { flex: 1; text-align: center; }
+      .mv { appearance: none; border: 1px solid var(--line); background: var(--surface-3); color: var(--text); width: 32px; height: 32px; border-radius: 8px; font-size: .95rem; font-weight: 800; cursor: pointer; flex: none; display: grid; place-items: center; }
+      .mv:disabled { opacity: .3; }
+      .mv:active { transform: scale(.9); }
+      .badge.ord { color: var(--gold); border-color: rgba(242,193,78,.6); background: rgba(6,24,18,.9); }
+
       /* Bottom action bar */
       .actionbar { flex: none; padding: 8px 14px calc(var(--sb) + 10px); display: flex; gap: 8px; background: linear-gradient(180deg, rgba(7,42,31,0), var(--felt-900) 46%); }
       .btn { appearance: none; border: none; border-radius: 12px; padding: 13px 16px; font-size: .96rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1; }
@@ -323,19 +333,35 @@
 
       function renderRoster() {
         const ready = namedRoster().length >= 2;
-        const cards = state.roster.map((p) => `
-          <div class="card" data-act="edit-player" data-id="${p.id}">
+        const reorder = !!state._reorder && state.roster.length >= 2;
+        const last = state.roster.length - 1;
+        const cards = state.roster.map((p, i) => {
+          if (reorder) {
+            return `<div class="card reordering" data-id="${p.id}">
+              <div class="photo"><span class="badge ord">#${i + 1}</span>${photoHtml(p)}</div>
+              <div class="foot ord">
+                <button class="mv" data-act="move-player" data-id="${p.id}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Mover para trás">◀</button>
+                <span class="nm">${esc(p.name) || "sem nome"}</span>
+                <button class="mv" data-act="move-player" data-id="${p.id}" data-dir="1" ${i === last ? "disabled" : ""} aria-label="Mover para frente">▶</button>
+              </div>
+            </div>`;
+          }
+          return `<div class="card" data-act="edit-player" data-id="${p.id}">
             <div class="photo"><span class="badge m">perfil</span>${photoHtml(p)}</div>
             <div class="foot"><span class="nm">${esc(p.name) || "<i>sem nome</i>"}</span><span class="pt" style="color:var(--dim);font-size:.8rem">editar</span></div>
-          </div>`).join("");
-        const addCard = state.roster.length < MAX
+          </div>`;
+        }).join("");
+        const addCard = !reorder && state.roster.length < MAX
           ? `<div class="add" data-act="add-player"><div class="pl">+</div><small>foto + nome</small></div>` : "";
+        const headRight = state.roster.length >= 2
+          ? `<button class="linkbtn" data-act="toggle-reorder">${reorder ? "✓ Concluir" : "⇅ Reordenar"}</button>`
+          : `<span class="hint">${state.roster.length}/${MAX}</span>`;
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="menu">⋯</button>`, sub: "Elenco" })}
           <div class="scroll">
-            <div class="section-h"><h2>Jogadores</h2><span class="hint">${state.roster.length}/${MAX}</span></div>
+            <div class="section-h"><h2>Jogadores</h2>${headRight}</div>
             ${state.roster.length ? `<div class="grid">${cards}${addCard}</div>` : `<div class="empty">Cadastre os jogadores (foto + nome).<br>Fica salvo pra todas as partidas.</div><div class="grid">${addCard}</div>`}
-            <div class="callout">Toque num jogador pra editar foto/nome. O cadastro fica salvo no aparelho.</div>
+            <div class="callout${reorder ? "" : ""}">${reorder ? "Use ◀ ▶ para mudar a ordem. A ordem fica salva para os próximos jogos." : "Toque num jogador pra editar foto/nome. O cadastro fica salvo no aparelho."}</div>
           </div>
           <div class="actionbar">
             <button class="btn btn-primary" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo jogo</button>
@@ -632,9 +658,19 @@
             state.roster = state.roster.filter((x) => x.id !== modal.player.id);
             closeModal(); save(); render(); break;
           }
+          case "toggle-reorder": state._reorder = !state._reorder; renderRoster(); break;
+          case "move-player": {
+            const dir = Number(t.getAttribute("data-dir"));
+            const i = state.roster.findIndex((x) => x.id === id);
+            const j = i + dir;
+            if (i < 0 || j < 0 || j >= state.roster.length) break;
+            const arr = state.roster;
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+            buzz(6); save(); renderRoster(); break;
+          }
 
           /* newgame */
-          case "to-newgame": state._sel = null; state.ui.screen = "newgame"; render(); break;
+          case "to-newgame": state._sel = null; state._reorder = false; state.ui.screen = "newgame"; render(); break;
           case "to-roster": state.ui.screen = "roster"; render(); break;
           case "toggle-part": { if (!state._sel) state._sel = new Set(); state._sel.has(id) ? state._sel.delete(id) : state._sel.add(id); buzz(6); renderNewGame(); break; }
           case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); renderNewGame(); break; }
