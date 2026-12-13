@@ -24,6 +24,7 @@ App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um únic
 5. **Quem ganhou:** marque o **vencedor** (mantém os pontos); os outros da disputa **perdem −2**.
 6. **Resumo:** mostra o que cada um fez e os novos pontos (dá pra **desfazer**).
 7. **Fim de jogo:** quando sobra um, aparece o **campeão**.
+8. **Partidas anteriores:** toda partida jogada fica **registrada** (botão **📋** no elenco ou menu **⋯ → "Partidas anteriores"**). Dá pra abrir cada uma e inspecionar a **classificação final** e o **histórico de mãos**.
 
 ### Regras de pontuação
 
@@ -35,6 +36,7 @@ App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um únic
 ## Persistência
 
 - **Salvamento automático** a cada ação no **IndexedDB** do navegador (recarregou/fechou → continua de onde parou).
+- **Arquivo de partidas:** cada partida concluída/substituída fica guardada (jogadores, vencedor e mãos) para inspeção futura.
 - As **fotos** são redimensionadas/recortadas em 16:9 antes de salvar, pra ficar leve.
 - **Backup:** menu **⋯ → Exportar/Importar** gera/restaura um arquivo `.json` com elenco e partida (rede de segurança caso limpe os dados do navegador ou troque de aparelho).
 

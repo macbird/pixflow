@@ -149,6 +149,15 @@
       .hrow .hr.l { color: var(--lose); border-color: rgba(255,107,107,.5); }
       .hrow .hr.m { color: var(--dim); }
       .hrow .hp { font-size: .82rem; font-variant-numeric: tabular-nums; color: var(--dim); flex: none; min-width: 58px; text-align: right; }
+      .hrow .pos { width: 22px; text-align: center; color: var(--gold); font-weight: 800; font-size: .8rem; flex: none; }
+
+      /* Lista de partidas anteriores */
+      .grow { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; cursor: pointer; }
+      .grow:active { transform: scale(.99); }
+      .grow .gi { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .grow .gi b { font-size: .95rem; }
+      .grow .gsub { font-size: .76rem; color: var(--dim); }
+      .grow .gdate { font-size: .74rem; color: var(--mute); flex: none; text-align: right; }
 
       /* Bottom action bar */
       .actionbar { flex: none; padding: 8px 14px calc(var(--sb) + 10px); display: flex; gap: 8px; background: linear-gradient(180deg, rgba(7,42,31,0), var(--felt-900) 46%); }
@@ -200,6 +209,7 @@
         roster: [],
         config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false },
         game: null,
+        games: [],
         ui: { screen: "roster" },
       });
 
@@ -302,12 +312,32 @@
       }
       function playerById(id) { return state.roster.find((p) => p.id === id); }
 
+      function archiveGame(g) {
+        if (!g || (g.hands.length === 0 && !g.finished)) return;
+        if (!state.games) state.games = [];
+        const meta = {};
+        g.participants.forEach((p) => { const pl = playerById(p.playerId); meta[p.playerId] = { name: pl ? pl.name : "?" }; });
+        state.games.unshift({
+          id: uid(),
+          startedAt: g.startedAt || null,
+          endedAt: Date.now(),
+          finished: !!g.finished,
+          config: { startingPoints: state.config.startingPoints, runVal: state.config.runVal, loseVal: state.config.loseVal },
+          participants: g.participants.map((p) => ({ playerId: p.playerId, points: p.points, eliminated: p.eliminated })),
+          winnerId: g.finished ? g.winnerId : null,
+          meta,
+          hands: JSON.parse(JSON.stringify(g.hands)),
+        });
+      }
+
       function startGame(selectedIds) {
+        archiveGame(state.game);
         state.game = {
           participants: selectedIds.map((id) => ({ playerId: id, points: state.config.startingPoints, eliminated: false })),
           hands: [],
           finished: false,
           winnerId: null,
+          startedAt: Date.now(),
         };
         state.ui.screen = "score";
         save(); render();
@@ -399,6 +429,7 @@
             <div class="callout${reorder ? "" : ""}">${reorder ? "Use ◀ ▶ para mudar a ordem. A ordem fica salva para os próximos jogos." : "Toque num jogador pra editar foto/nome. O cadastro fica salvo no aparelho."}</div>
           </div>
           <div class="actionbar">
+            ${!reorder && state.games && state.games.length ? `<button class="btn btn-ghost" data-act="open-games" title="Partidas anteriores">📋</button>` : ""}
             <button class="btn btn-primary" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo jogo</button>
           </div>`;
       }
@@ -511,6 +542,8 @@
         else if (modal.type === "addToGame") el.innerHTML = modalAddToGame();
         else if (modal.type === "editPoints") el.innerHTML = modalEditPoints();
         else if (modal.type === "history") el.innerHTML = modalHistory();
+        else if (modal.type === "games") el.innerHTML = modalGames();
+        else if (modal.type === "gameDetail") el.innerHTML = modalGameDetail();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
       }
       function closeModal() { modal = null; const el = document.getElementById("backdrop"); if (el) el.remove(); }
@@ -696,33 +729,79 @@
         </div></div>`;
       }
 
-      function modalHistory() {
-        const g = state.game;
-        const hands = g.hands;
+      function handHistoryHtml(game, nameOf) {
+        const hands = (game && game.hands) || [];
+        if (!hands.length) return '<div class="empty" style="padding:14px">Nenhuma mão jogada.</div>';
+        const parts = (game && game.participants) || [];
         const curMap = {};
-        g.participants.forEach((p) => (curMap[p.playerId] = p.points));
+        parts.forEach((p) => (curMap[p.playerId] = p.points));
         const ptOf = (m, id) => (m && m[id] != null ? (typeof m[id] === "object" ? m[id].points : m[id]) : null);
-        const blocks = hands.map((h, i) => {
+        return hands.map((h, i) => {
           const after = h.after || (i + 1 < hands.length ? hands[i + 1].snapshot : curMap);
-          const winnerPl = h.winnerId ? playerById(h.winnerId) : null;
-          const rows = g.participants.map((p) => {
+          const wname = h.winnerId ? nameOf(h.winnerId) : null;
+          const rows = parts.map((p) => {
             const id = p.playerId;
             const bs = h.snapshot[id];
             if (!bs || bs.eliminated) return "";
             if (!h.selected.includes(id)) return "";
-            const pl = playerById(id) || { name: "?" };
             const label = h.winnerId === id ? "ganhou" : "perdeu";
             const cls = h.winnerId === id ? "g" : "l";
             const before = bs.points;
             const aft = ptOf(after, id);
-            return `<div class="hrow"><span class="hn">${esc(pl.name)}</span><span class="hr ${cls}">${label}</span><span class="hp">${before}${aft != null ? " → " + aft : ""}</span></div>`;
+            return `<div class="hrow"><span class="hn">${esc(nameOf(id) || "?")}</span><span class="hr ${cls}">${label}</span><span class="hp">${before}${aft != null ? " → " + aft : ""}</span></div>`;
           }).join("");
-          return `<div class="hist-hand"><div class="hh"><b>Mão ${i + 1}</b>${winnerPl ? `<span class="w">🏆 ${esc(winnerPl.name)}</span>` : ""}</div>${rows}</div>`;
+          return `<div class="hist-hand"><div class="hh"><b>Mão ${i + 1}</b>${wname ? `<span class="w">🏆 ${esc(wname)}</span>` : ""}</div>${rows}</div>`;
         }).reverse().join("");
+      }
+
+      function modalHistory() {
+        const nameOf = (id) => { const p = playerById(id); return p ? p.name : "?"; };
         return `<div class="sheet" style="max-width:520px"><div class="pad">
           <h3>Histórico de mãos</h3>
-          ${hands.length ? blocks : '<div class="empty" style="padding:14px">Nenhuma mão jogada ainda.</div>'}
+          ${handHistoryHtml(state.game, nameOf)}
           <div class="actionbar" style="padding:0;background:none;margin-top:6px"><button class="btn btn-primary" data-act="close-modal">Fechar</button></div>
+        </div></div>`;
+      }
+
+      function fmtDate(ts) {
+        if (!ts) return "";
+        const d = new Date(ts);
+        return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      }
+
+      function modalGames() {
+        const games = state.games || [];
+        const rows = games.map((gm) => {
+          const wname = gm.winnerId ? (gm.meta[gm.winnerId] ? gm.meta[gm.winnerId].name : "?") : null;
+          const title = wname ? "🏆 " + esc(wname) : (gm.finished ? "Sem vencedor" : "Interrompida");
+          return `<div class="grow" data-act="open-game-detail" data-id="${gm.id}">
+            <div class="gi"><b>${title}</b><span class="gsub">${gm.participants.length} jogadores · ${gm.hands.length} ${gm.hands.length === 1 ? "mão" : "mãos"}</span></div>
+            <span class="gdate">${fmtDate(gm.endedAt)}</span>
+          </div>`;
+        }).join("");
+        return `<div class="sheet" style="max-width:520px"><div class="pad">
+          <h3>Partidas anteriores</h3>
+          ${games.length ? rows : '<div class="empty" style="padding:14px">Nenhuma partida registrada ainda.</div>'}
+          <div class="actionbar" style="padding:0;background:none;margin-top:6px"><button class="btn btn-primary" data-act="close-modal">Fechar</button></div>
+        </div></div>`;
+      }
+
+      function modalGameDetail() {
+        const gm = (state.games || []).find((x) => x.id === modal.id);
+        if (!gm) { modal = { type: "games" }; return modalGames(); }
+        const nameOf = (id) => (gm.meta[id] ? gm.meta[id].name : (playerById(id) ? playerById(id).name : "?"));
+        const standings = [...gm.participants].sort((a, b) => (a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : b.points - a.points));
+        const srows = standings.map((p, i) => `<div class="hrow"><span class="pos">${i + 1}</span><span class="hn">${esc(nameOf(p.playerId))}</span><span class="hp">${p.points}${p.eliminated ? " · fora" : ""}</span></div>`).join("");
+        return `<div class="sheet" style="max-width:520px"><div class="pad">
+          <h3>Partida · ${fmtDate(gm.endedAt)}</h3>
+          <div class="section-h" style="margin:2px 2px 8px"><h2 style="font-size:.9rem">Classificação final</h2><span class="hint">${gm.finished ? (gm.winnerId ? "🏆 " + esc(nameOf(gm.winnerId)) : "sem vencedor") : "interrompida"}</span></div>
+          <div class="hist-hand">${srows}</div>
+          <div class="section-h" style="margin:12px 2px 8px"><h2 style="font-size:.9rem">Mãos</h2><span class="hint">${gm.hands.length}</span></div>
+          ${handHistoryHtml(gm, nameOf)}
+          <div class="actionbar" style="padding:0;background:none;margin-top:10px">
+            <button class="btn btn-ghost" data-act="open-games" style="flex:1">← Partidas</button>
+            <button class="btn btn-primary" data-act="close-modal">Fechar</button>
+          </div>
         </div></div>`;
       }
 
@@ -734,6 +813,7 @@
           <h3>Menu</h3>
           <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
             ${hasHands ? '<button class="btn btn-ghost" data-act="open-history" style="flex:1;justify-content:flex-start">🕑 Histórico de mãos</button>' : ""}
+            ${state.games && state.games.length ? '<button class="btn btn-ghost" data-act="open-games" style="flex:1;justify-content:flex-start">📋 Partidas anteriores</button>' : ""}
             ${activeGame ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
             <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
             <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
@@ -847,6 +927,8 @@
           case "toggle-reorder": state._reorder = !state._reorder; renderRoster(); break;
           case "open-add-to-game": modal = { type: "addToGame" }; renderModal(); break;
           case "open-history": modal = { type: "history" }; renderModal(); break;
+          case "open-games": modal = { type: "games" }; renderModal(); break;
+          case "open-game-detail": modal = { type: "gameDetail", id }; renderModal(); break;
           case "edit-points": {
             const p = state.game && state.game.participants.find((x) => x.playerId === id);
             if (p) { modal = { type: "editPoints", id, points: p.points }; renderModal(); }
