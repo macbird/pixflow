@@ -313,13 +313,18 @@
       }
       function playerById(id) { return state.roster.find((p) => p.id === id); }
 
-      function archiveGame(g) {
-        if (!g || (g.hands.length === 0 && !g.finished)) return;
+      function syncArchive(g) {
+        if (!g) return;
         if (!state.games) state.games = [];
+        if (g.hands.length === 0 && !g.finished) {
+          if (g.archiveId) state.games = state.games.filter((x) => x.id !== g.archiveId);
+          return;
+        }
+        if (!g.archiveId) g.archiveId = uid();
         const meta = {};
         g.participants.forEach((p) => { const pl = playerById(p.playerId); meta[p.playerId] = { name: pl ? pl.name : "?" }; });
-        state.games.unshift({
-          id: uid(),
+        const rec = {
+          id: g.archiveId,
           startedAt: g.startedAt || null,
           endedAt: Date.now(),
           finished: !!g.finished,
@@ -328,11 +333,14 @@
           winnerId: g.finished ? g.winnerId : null,
           meta,
           hands: JSON.parse(JSON.stringify(g.hands)),
-        });
+        };
+        const i = state.games.findIndex((x) => x.id === g.archiveId);
+        if (i >= 0) state.games[i] = rec;
+        else state.games.unshift(rec);
       }
 
       function startGame(selectedIds) {
-        archiveGame(state.game);
+        syncArchive(state.game);
         state.game = {
           participants: selectedIds.map((id) => ({ playerId: id, points: state.config.startingPoints, eliminated: false })),
           hands: [],
@@ -361,6 +369,7 @@
         g.hands.push({ selected: selectedIds.slice(), winnerId, snapshot, after });
         const alive = participantsAlive();
         if (alive.length <= 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; }
+        syncArchive(g);
         save();
       }
 
@@ -373,6 +382,7 @@
           if (s) { p.points = s.points; p.eliminated = s.eliminated; }
         });
         g.finished = false; g.winnerId = null;
+        syncArchive(g);
         save(); render();
       }
 
@@ -438,7 +448,7 @@
             <div class="callout">${reorder ? "Use ◀ ▶ para mudar a ordem. A ordem fica salva para os próximos jogos." : "O elenco não tem limite. Na partida, a mesa aceita no máximo " + GAME_MAX + "."}</div>
           </div>
           <div class="actionbar">
-            ${!reorder && state.games && state.games.length ? `<button class="btn btn-ghost" data-act="open-games" title="Partidas anteriores">📋</button>` : ""}
+            ${!reorder ? `<button class="btn btn-ghost" data-act="open-games" title="Histórico de partidas">📋</button>` : ""}
             ${reorder ? "" : `<button class="btn btn-ghost" data-act="add-player">+ Jogador</button>`}
             <button class="btn btn-primary" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo jogo</button>
           </div>`;
@@ -523,7 +533,7 @@
               ? `<div class="section-h"><h2>Ordem da mesa</h2><span class="hint">arraste pela alça ⠿</span></div>
                  <div id="reorder-list" class="reorder-list">${scoreRowsHtml()}</div>
                  <div class="callout">Arraste os jogadores para definir a ordem da mesa. Fica salva na partida.</div>`
-              : `<div class="section-h"><h2>Placar</h2>${g.hands.length ? `<button class="linkbtn" data-act="open-history">🕑 Histórico</button>` : `<span class="hint">começando</span>`}</div>
+              : `<div class="section-h"><h2>Placar</h2><span style="display:flex;gap:6px;flex:none"><button class="linkbtn" data-act="open-games">Partidas</button>${g.hands.length ? `<button class="linkbtn" data-act="open-history">Mãos</button>` : ""}</span></div>
                  <div class="grid">${cards}</div>
                  ${editable ? '<div class="callout n">Toque num jogador para corrigir a pontuação.</div>' : ""}`}
           </div>
@@ -731,6 +741,7 @@
         if (g.participants.length >= GAME_MAX) return false;
         if (g.participants.some((p) => p.playerId === id)) return false;
         g.participants.push({ playerId: id, points: entryPoints(), eliminated: false });
+        syncArchive(g);
         return true;
       }
 
@@ -799,17 +810,19 @@
 
       function modalGames() {
         const games = state.games || [];
+        const currentId = state.game && state.game.archiveId;
         const rows = games.map((gm) => {
+          const current = gm.id === currentId;
           const wname = gm.winnerId ? (gm.meta[gm.winnerId] ? gm.meta[gm.winnerId].name : "?") : null;
-          const title = wname ? "🏆 " + esc(wname) : (gm.finished ? "Sem vencedor" : "Interrompida");
+          const title = current && !gm.finished ? "Esta partida" : wname ? "🏆 " + esc(wname) : (gm.finished ? "Sem vencedor" : "Interrompida");
           return `<div class="grow" data-act="open-game-detail" data-id="${gm.id}">
-            <div class="gi"><b>${title}</b><span class="gsub">${gm.participants.length} jogadores · ${gm.hands.length} ${gm.hands.length === 1 ? "mão" : "mãos"}</span></div>
+            <div class="gi"><b>${title}</b><span class="gsub">${gm.participants.length} jogadores · ${gm.hands.length} ${gm.hands.length === 1 ? "mão" : "mãos"}${current && !gm.finished ? " · em andamento" : ""}</span></div>
             <span class="gdate">${fmtDate(gm.endedAt)}</span>
           </div>`;
         }).join("");
         return `<div class="sheet" style="max-width:520px"><div class="pad">
-          <h3>Partidas anteriores</h3>
-          ${games.length ? rows : '<div class="empty" style="padding:14px">Nenhuma partida registrada ainda.</div>'}
+          <h3>Histórico de partidas</h3>
+          ${games.length ? rows : '<div class="empty" style="padding:14px">Nenhuma partida registrada ainda. Cada mão jogada passa a aparecer aqui.</div>'}
           <div class="actionbar" style="padding:0;background:none;margin-top:6px"><button class="btn btn-primary" data-act="close-modal">Fechar</button></div>
         </div></div>`;
       }
@@ -841,7 +854,7 @@
           <h3>Menu</h3>
           <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
             ${hasHands ? '<button class="btn btn-ghost" data-act="open-history" style="flex:1;justify-content:flex-start">🕑 Histórico de mãos</button>' : ""}
-            ${state.games && state.games.length ? '<button class="btn btn-ghost" data-act="open-games" style="flex:1;justify-content:flex-start">📋 Partidas anteriores</button>' : ""}
+            <button class="btn btn-ghost" data-act="open-games" style="flex:1;justify-content:flex-start">📋 Histórico de partidas</button>
             ${activeGame ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
             <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
             <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
@@ -988,6 +1001,7 @@
               const alive = participantsAlive();
               if (alive.length <= 1 && g.participants.length > 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; }
               else { g.finished = false; g.winnerId = null; }
+              syncArchive(g);
             }
             closeModal(); save(); render(); break;
           }
@@ -1062,8 +1076,9 @@
           case "undo-close": closeModal(); undoHand(); break;
           case "reset-game": {
             if (confirm("Reiniciar a partida? O placar atual será zerado.")) {
+              syncArchive(state.game);
               state.game.participants.forEach((p) => { p.points = state.config.startingPoints; p.eliminated = false; });
-              state.game.hands = []; state.game.finished = false; state.game.winnerId = null;
+              state.game.hands = []; state.game.finished = false; state.game.winnerId = null; state.game.archiveId = null;
               closeModal(); save(); render();
             }
             break;
