@@ -117,6 +117,19 @@
       .mv:active { transform: scale(.9); }
       .badge.ord { color: var(--gold); border-color: rgba(242,193,78,.6); background: rgba(6,24,18,.9); }
 
+      /* Drag-and-drop reorder list (durante a partida) */
+      .reorder-list { display: flex; flex-direction: column; gap: 8px; }
+      .rrow { display: flex; align-items: center; gap: 11px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; touch-action: none; }
+      .rrow .pos { width: 22px; text-align: center; color: var(--gold); font-weight: 800; font-size: .8rem; flex: none; font-variant-numeric: tabular-nums; }
+      .rrow .thumb { width: 72px; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; flex: none; background: #0d1f18; }
+      .rrow .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .rrow .nm { flex: 1; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .rrow .pt { color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; flex: none; }
+      .rrow .grip { color: var(--mute); font-size: 1.3rem; line-height: 1; flex: none; cursor: grab; padding: 0 2px; }
+      .rrow.out { opacity: .55; }
+      .rrow.drag { opacity: .3; }
+      .rrow.ghost { position: fixed; z-index: 80; margin: 0; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.55); opacity: .96; border-color: var(--gold); }
+
       /* Bottom action bar */
       .actionbar { flex: none; padding: 8px 14px calc(var(--sb) + 10px); display: flex; gap: 8px; background: linear-gradient(180deg, rgba(7,42,31,0), var(--felt-900) 46%); }
       .btn { appearance: none; border: none; border-radius: 12px; padding: 13px 16px; font-size: .96rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1; }
@@ -397,12 +410,31 @@
           </div>`;
       }
 
+      function scoreRowsHtml() {
+        const g = state.game;
+        return g.participants.map((p, i) => {
+          const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
+          return `<div class="rrow ${p.eliminated ? "out" : ""}" data-id="${esc(p.playerId)}">
+            <span class="pos">${i + 1}</span>
+            <div class="thumb">${photoHtml(pl)}</div>
+            <span class="nm">${esc(pl.name)}${p.eliminated ? ' · <small style="color:var(--lose)">fora</small>' : ""}</span>
+            <span class="pt">${p.points}</span>
+            <span class="grip" aria-hidden="true">⠿</span>
+          </div>`;
+        }).join("");
+      }
+
+      function renderReorderList() {
+        const list = document.getElementById("reorder-list");
+        if (list) list.innerHTML = scoreRowsHtml();
+      }
+
       function renderScore() {
         const g = state.game;
         if (!g) { state.ui.screen = "roster"; return renderRoster(); }
-        const ordered = [...g.participants].sort((a, b) => (a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : b.points - a.points));
+        const reorder = !!state._gameReorder && g.participants.length >= 2 && !g.finished;
         const top = Math.max(0, ...participantsAlive().map((p) => p.points));
-        const cards = ordered.map((p) => {
+        const cards = g.participants.map((p) => {
           const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
           const leader = !p.eliminated && !g.finished && p.points === top && participantsAlive().length > 1;
           return `<div class="card ${p.eliminated ? "out" : ""} ${leader ? "leader win" : ""}">
@@ -414,19 +446,26 @@
         const winner = winnerPart ? playerById(winnerPart.playerId) : null;
         const winnerPts = winnerPart ? winnerPart.points : 0;
         app.innerHTML = `
-          ${topbar({ right: `<button class="iconbtn" data-act="menu">⋯</button>`, sub: "Mão " + g.hands.length })}
+          ${topbar({ right: `<button class="iconbtn" data-act="menu">⋯</button>`, sub: reorder ? "Reordenar" : "Mão " + g.hands.length })}
           <div class="scroll">
             ${winner ? `<div class="winner-banner"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
-            <div class="section-h"><h2>Placar</h2><span class="hint">${g.hands.length ? "Rodada " + g.hands.length : "começando"}</span></div>
-            <div class="grid">${cards}</div>
+            ${reorder
+              ? `<div class="section-h"><h2>Ordem da mesa</h2><span class="hint">arraste pela alça ⠿</span></div>
+                 <div id="reorder-list" class="reorder-list">${scoreRowsHtml()}</div>
+                 <div class="callout">Arraste os jogadores para definir a ordem da mesa. Fica salva na partida.</div>`
+              : `<div class="section-h"><h2>Placar</h2><span class="hint">${g.hands.length ? "Rodada " + g.hands.length : "começando"}</span></div>
+                 <div class="grid">${cards}</div>`}
           </div>
           <div class="actionbar">
-            <button class="btn btn-ghost" data-act="to-roster" title="Elenco">⌂</button>
-            <button class="btn btn-ghost" data-act="undo" title="Desfazer" ${g.hands.length ? "" : "disabled"}>↶</button>
-            ${g.finished ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
-            ${g.finished
-              ? `<button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
-              : `<button class="btn btn-primary" data-act="new-hand">+ Nova mão</button>`}
+            ${reorder
+              ? `<button class="btn btn-primary" data-act="toggle-game-reorder">✓ Concluir</button>`
+              : `<button class="btn btn-ghost" data-act="to-roster" title="Elenco">⌂</button>
+                 <button class="btn btn-ghost" data-act="undo" title="Desfazer" ${g.hands.length ? "" : "disabled"}>↶</button>
+                 ${g.finished ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
+                 ${g.finished || g.participants.length < 2 ? "" : `<button class="btn btn-ghost" data-act="toggle-game-reorder" title="Reordenar">⇅</button>`}
+                 ${g.finished
+                   ? `<button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
+                   : `<button class="btn btn-primary" data-act="new-hand">+ Nova mão</button>`}`}
           </div>`;
       }
 
@@ -701,8 +740,12 @@
             break;
           }
           case "add-new-ingame": { const p = { id: uid(), name: "", photo: null }; modal = { type: "edit", player: p, isNew: true, joinGame: true }; renderModal(); break; }
+          case "toggle-game-reorder": state._gameReorder = !state._gameReorder; render(); break;
           case "reorder-players": {
             closeModal();
+            if (state.game && !state.game.finished && state.game.participants.length >= 2) {
+              state._gameReorder = true; state.ui.screen = "score"; render(); break;
+            }
             state.ui.screen = "roster";
             if (state.roster.length >= 2) { state._reorder = true; }
             else { state._reorder = false; toast("Cadastre ao menos 2 jogadores para reordenar"); }
@@ -719,8 +762,8 @@
           }
 
           /* newgame */
-          case "to-newgame": state._sel = null; state._reorder = false; state.ui.screen = "newgame"; render(); break;
-          case "to-roster": state.ui.screen = "roster"; render(); break;
+          case "to-newgame": state._sel = null; state._reorder = false; state._gameReorder = false; state.ui.screen = "newgame"; render(); break;
+          case "to-roster": state._gameReorder = false; state.ui.screen = "roster"; render(); break;
           case "toggle-part": { if (!state._sel) state._sel = new Set(); state._sel.has(id) ? state._sel.delete(id) : state._sel.add(id); buzz(6); renderNewGame(); break; }
           case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); renderNewGame(); break; }
           case "open-options": modal = { type: "options" }; renderModal(); break;
@@ -760,7 +803,7 @@
             }
             break;
           }
-          case "new-game-again": state.ui.screen = "newgame"; state._sel = null; render(); break;
+          case "new-game-again": state.ui.screen = "newgame"; state._sel = null; state._gameReorder = false; render(); break;
 
           /* backup */
           case "export": exportBackup(); break;
@@ -770,6 +813,57 @@
 
       // Fecha modal tocando no fundo.
       document.addEventListener("click", (e) => { if (e.target.id === "backdrop") { closeModal(); render(); } });
+
+      /* ---------------- Arrastar e soltar (reordenar na partida) ---------------- */
+      let drag = null;
+      document.addEventListener("pointerdown", (e) => {
+        if (!state._gameReorder || modal) return;
+        const row = e.target.closest ? e.target.closest(".rrow") : null;
+        if (!row || row.classList.contains("ghost")) return;
+        e.preventDefault();
+        const rect = row.getBoundingClientRect();
+        const ghost = row.cloneNode(true);
+        ghost.classList.add("ghost");
+        ghost.style.width = rect.width + "px";
+        ghost.style.left = rect.left + "px";
+        ghost.style.top = rect.top + "px";
+        document.body.appendChild(ghost);
+        drag = { id: row.getAttribute("data-id"), ghost, dy: e.clientY - rect.top, left: rect.left, w: rect.width };
+        row.classList.add("drag");
+        buzz(10);
+      });
+      document.addEventListener("pointermove", (e) => {
+        if (!drag) return;
+        e.preventDefault();
+        drag.ghost.style.top = (e.clientY - drag.dy) + "px";
+        drag.ghost.style.display = "none";
+        const el = document.elementFromPoint(drag.left + drag.w / 2, e.clientY);
+        drag.ghost.style.display = "";
+        const row = el && el.closest ? el.closest(".rrow") : null;
+        if (!row || row.classList.contains("ghost")) return;
+        const overId = row.getAttribute("data-id");
+        if (!overId || overId === drag.id) return;
+        const arr = state.game.participants;
+        const from = arr.findIndex((p) => p.playerId === drag.id);
+        if (from < 0) return;
+        const [m] = arr.splice(from, 1);
+        let to = arr.findIndex((p) => p.playerId === overId);
+        const r = row.getBoundingClientRect();
+        if (e.clientY > r.top + r.height / 2) to += 1;
+        arr.splice(to, 0, m);
+        renderReorderList();
+        const nr = document.querySelector('.rrow[data-id="' + (window.CSS && CSS.escape ? CSS.escape(drag.id) : drag.id) + '"]');
+        if (nr) nr.classList.add("drag");
+      }, { passive: false });
+      function endDrag() {
+        if (!drag) return;
+        if (drag.ghost) drag.ghost.remove();
+        drag = null;
+        save();
+        renderScore();
+      }
+      document.addEventListener("pointerup", endDrag);
+      document.addEventListener("pointercancel", endDrag);
 
       // Pede tela cheia no primeiro toque (quando suportado sem atrito).
       let askedFs = false;

@@ -13,9 +13,11 @@ App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um únic
 
 ## Fluxo
 
-1. **Cadastro (elenco):** cadastre cada jogador com **foto + nome** (até 12). Fica salvo pra todas as partidas.
+1. **Cadastro (elenco):** cadastre cada jogador com **foto + nome** (até 12). Fica salvo pra todas as partidas. No elenco dá pra **reordenar** (botão **⇅ Reordenar**, com setas ◀ ▶) e a ordem fica salva.
 2. **Novo jogo:** escolha quem entra e os **pontos iniciais** (em "Opções" dá pra ajustar os valores de correu/perdeu e ligar a recompra de vida).
 3. **Placar:** pontuação atual em cards 16:9, líder em destaque.
+   - **Adicionar jogador na partida:** botão **👤+** (um do elenco ou cadastrado na hora), entrando com os pontos iniciais.
+   - **Reordenar a mesa:** botão **⇅** ativa o modo **arrastar e soltar** (arraste pela alça ⠿); a ordem da mesa fica salva na partida.
 4. **Nova mão → Quem joga:** selecione quem entra na mão; quem fica de fora **corre (−1)** automaticamente.
 5. **Quem ganhou:** marque o **vencedor** (mantém os pontos); os outros da disputa **perdem −2**.
 6. **Resumo:** mostra o que cada um fez e os novos pontos (dá pra **desfazer**).
