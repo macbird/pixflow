@@ -1,0 +1,28 @@
+{
+  "name": "Placar de Cachetão",
+  "short_name": "Cachetão",
+  "description": "Marque as pontuações da sua mesa de cachetão. Até 12 jogadores, com correu (-1), perdeu (-2) e ganhou mantém os pontos.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#072a1f",
+  "theme_color": "#0b3d2e",
+  "categories": ["games", "utilities"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

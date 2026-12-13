@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0b3d2e" />
+    <meta name="description" content="Placar de Cachetão — marque as pontuações da sua mesa." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cachetão" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>Placar de Cachetão</title>
+  </head>
+  <body>
+    <div id="app" class="app"></div>
+
+    <!-- Template da carta (naipe) usado como avatar do jogador -->
+    <template id="suit-template">
+      <svg viewBox="0 0 24 24" class="suit" aria-hidden="true">
+        <path
+          d="M12 3.5c1.6 2.2 4.6 3.8 4.6 6.4A4.6 4.6 0 0 1 12 14.5a4.6 4.6 0 0 1-4.6-4.6C7.4 7.3 10.4 5.7 12 3.5Z"
+        />
+        <path d="M11.2 13.8h1.6l.7 6.7h-3Z" />
+      </svg>
+    </template>
+
+    <script src="app.js" type="module"></script>
+  </body>
+</html>
