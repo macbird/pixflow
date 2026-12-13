@@ -543,7 +543,10 @@
       /* ---------------- Modals ---------------- */
       function renderModal() {
         let el = document.getElementById("backdrop");
+        const same = el && el.dataset.kind === modal.type;
+        const keep = same ? (el.querySelector(".sheet") ? el.querySelector(".sheet").scrollTop : 0) : 0;
         if (!el) { el = document.createElement("div"); el.id = "backdrop"; el.className = "backdrop"; document.body.appendChild(el); }
+        el.dataset.kind = modal.type;
         if (modal.type === "edit") el.innerHTML = modalEdit();
         else if (modal.type === "options") el.innerHTML = modalOptions();
         else if (modal.type === "handSelect") el.innerHTML = modalHandSelect();
@@ -555,6 +558,8 @@
         else if (modal.type === "games") el.innerHTML = modalGames();
         else if (modal.type === "gameDetail") el.innerHTML = modalGameDetail();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
+        const sheet = el.querySelector(".sheet");
+        if (sheet && keep) sheet.scrollTop = keep;
       }
       function closeModal() { modal = null; const el = document.getElementById("backdrop"); if (el) el.remove(); }
 
@@ -940,7 +945,7 @@
             state.roster = state.roster.filter((x) => x.id !== modal.player.id);
             closeModal(); save(); render(); break;
           }
-          case "toggle-reorder": state._reorder = !state._reorder; renderRoster(); break;
+          case "toggle-reorder": state._reorder = !state._reorder; render(); break;
           case "open-add-to-game": modal = { type: "addToGame" }; renderModal(); break;
           case "open-history": modal = { type: "history" }; renderModal(); break;
           case "open-games": modal = { type: "games" }; renderModal(); break;
@@ -993,7 +998,7 @@
             if (i < 0 || j < 0 || j >= state.roster.length) break;
             const arr = state.roster;
             [arr[i], arr[j]] = [arr[j], arr[i]];
-            buzz(6); save(); renderRoster(); break;
+            buzz(6); save(); render(); break;
           }
 
           /* newgame */
@@ -1004,9 +1009,9 @@
             if (state._sel.has(id)) state._sel.delete(id);
             else if (state._sel.size >= GAME_MAX) { toast("Máximo de " + GAME_MAX + " jogadores na mesa"); break; }
             else state._sel.add(id);
-            buzz(6); renderNewGame(); break;
+            buzz(6); render(); break;
           }
-          case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); renderNewGame(); break; }
+          case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); render(); break; }
           case "open-options": modal = { type: "options" }; renderModal(); break;
           case "opt-step": {
             const b = e.target.closest("button[data-step]"); if (!b) break;
