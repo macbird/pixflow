@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cachetão — telas (mock para o spec)</title>
+    <style>
+      :root {
+        --felt-900: #072a1f;
+        --felt-800: #0b3d2e;
+        --felt-600: #146d50;
+        --surface: #10241c;
+        --surface-2: #163228;
+        --line: rgba(255, 255, 255, 0.1);
+        --text: #f2faf4;
+        --dim: #a9c6b7;
+        --mute: #7fa08f;
+        --gold: #f2c14e;
+        --win: #35c77a;
+        --lose: #ff6b6b;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: "Segoe UI", system-ui, Roboto, Arial, sans-serif;
+        background: #06201700;
+        padding: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+        align-items: flex-start;
+      }
+      .phone {
+        width: 320px;
+        border-radius: 26px;
+        background: radial-gradient(120% 80% at 50% -10%, var(--felt-600), var(--felt-800) 48%, var(--felt-900));
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+        color: var(--text);
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .bar .logo { width: 20px; height: 20px; border-radius: 5px; background: var(--gold); }
+      .bar b { font-size: 15px; }
+      .bar .scr { margin-left: auto; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+      .body { padding: 14px; min-height: 520px; display: flex; flex-direction: column; }
+      h2 { font-size: 15px; margin-bottom: 2px; }
+      .sub { font-size: 12px; color: var(--mute); margin-bottom: 12px; }
+      .rowb { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+      .hint { font-size: 11px; color: var(--mute); }
+
+      .stepper { display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+      .stepper span { padding: 6px 10px; font-size: 16px; font-weight: 700; }
+      .stepper i { width: 1px; align-self: stretch; background: var(--line); }
+
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .card { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); position: relative; }
+      .card .photo { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0d1f18; }
+      .card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; }
+      .card .foot .nm { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .card .foot .pt { font-size: 15px; font-weight: 800; color: var(--gold); flex: none; }
+      .card.muted { opacity: 0.5; }
+      .card.sel { border: 2px solid var(--win); }
+      .card.win { border: 2px solid var(--gold); }
+      .card.win .foot { background: rgba(242, 193, 78, 0.16); }
+      .card.win .foot .pt { color: var(--gold); }
+      .card.out { opacity: 0.55; border-style: dashed; }
+
+      .badge { position: absolute; top: 6px; left: 6px; font-size: 10px; font-weight: 800; letter-spacing: .3px; padding: 2px 7px; border-radius: 7px; background: rgba(6,24,18,.82); border: 1px solid var(--line); text-transform: uppercase; }
+      .badge.g { color: var(--gold); border-color: rgba(242,193,78,.6); }
+      .badge.w { color: var(--win); border-color: rgba(53,199,122,.6); }
+      .badge.l { color: var(--lose); border-color: rgba(255,107,107,.6); }
+      .badge.m { color: var(--dim); }
+
+      .check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--win); color: #062017; font-weight: 900; font-size: 13px; display: grid; place-items: center; }
+
+      .add { border: 1.5px dashed rgba(242,193,78,.55); border-radius: 12px; aspect-ratio: 16/9; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--gold); gap: 2px; }
+      .add .pl { font-size: 24px; line-height: 1; }
+      .add small { font-size: 11px; color: var(--dim); }
+
+      .callout { margin-top: 12px; font-size: 12px; color: var(--dim); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-left: 3px solid var(--win); border-radius: 10px; padding: 9px 11px; }
+      .callout.n { border-left-color: var(--mute); }
+
+      .cta { margin-top: auto; padding-top: 14px; display: flex; gap: 8px; }
+      .btn { flex: 1; text-align: center; padding: 13px; border-radius: 12px; font-size: 14px; font-weight: 700; background: linear-gradient(180deg, var(--gold), #cf9d2c); color: #3a2c00; }
+      .btn.ghost { background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); }
+
+      .winner { margin-bottom: 12px; }
+      .winner .card .photo { aspect-ratio: 16/9; }
+      .winner .big { font-size: 13px; }
+      .elist { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    </style>
+  </head>
+  <body>
+    <!-- 1. CADASTRO PRÉ-JOGO -->
+    <div class="phone" id="s1">
+      <div class="bar"><div class="logo"></div><b>Cachetão</b><span class="scr">1 · Cadastro</span></div>
+      <div class="body">
+        <div class="rowb"><div><h2>Jogadores</h2><div class="sub">cadastro fixo (6/12)</div></div></div>
+        <div class="grid">
+          <div class="card"><div class="photo"><span class="badge m">perfil</span><img src="../assets/player-lucas.jpg" /></div><div class="foot"><span class="nm">Lucas</span><span class="pt" style="color:var(--dim);font-size:12px">editar</span></div></div>
+          <div class="card"><div class="photo"><span class="badge m">perfil</span><img src="../assets/player-bia.jpg" /></div><div class="foot"><span class="nm">Bia</span><span class="pt" style="color:var(--dim);font-size:12px">editar</span></div></div>
+          <div class="card"><div class="photo"><span class="badge m">perfil</span><img src="../assets/player-caio.jpg" /></div><div class="foot"><span class="nm">Caio</span><span class="pt" style="color:var(--dim);font-size:12px">editar</span></div></div>
+          <div class="card"><div class="photo"><span class="badge m">perfil</span><img src="../assets/player-duda.jpg" /></div><div class="foot"><span class="nm">Duda</span><span class="pt" style="color:var(--dim);font-size:12px">editar</span></div></div>
+          <div class="card"><div class="photo"><span class="badge m">perfil</span><img src="../assets/player-rafa.jpg" /></div><div class="foot"><span class="nm">Rafa</span><span class="pt" style="color:var(--dim);font-size:12px">editar</span></div></div>
+          <div class="add"><div class="pl">+</div><small>tirar/anexar foto</small></div>
+        </div>
+        <div class="callout">Cadastre cada jogador uma vez (foto + nome). Fica salvo pra todas as partidas.</div>
+        <div class="cta"><div class="btn">Novo jogo</div></div>
+      </div>
+    </div>
+
+    <!-- 2. NOVO JOGO (seleção de participantes + pontos) -->
+    <div class="phone" id="s2">
+      <div class="bar"><div class="logo"></div><b>Cachetão</b><span class="scr">2 · Novo jogo</span></div>
+      <div class="body">
+        <div class="rowb"><div><h2>Pontos iniciais</h2><div class="sub">cada um começa com</div></div>
+          <div class="stepper"><span>−</span><i></i><span>10</span><i></i><span>+</span></div>
+        </div>
+        <div class="sub">Quem vai entrar nesta partida?</div>
+        <div class="grid">
+          <div class="card sel"><div class="photo"><span class="check">✓</span><img src="../assets/player-lucas.jpg" /></div><div class="foot"><span class="nm">Lucas</span><span class="pt">10</span></div></div>
+          <div class="card sel"><div class="photo"><span class="check">✓</span><img src="../assets/player-bia.jpg" /></div><div class="foot"><span class="nm">Bia</span><span class="pt">10</span></div></div>
+          <div class="card sel"><div class="photo"><span class="check">✓</span><img src="../assets/player-caio.jpg" /></div><div class="foot"><span class="nm">Caio</span><span class="pt">10</span></div></div>
+          <div class="card sel"><div class="photo"><span class="check">✓</span><img src="../assets/player-duda.jpg" /></div><div class="foot"><span class="nm">Duda</span><span class="pt">10</span></div></div>
+          <div class="card muted"><div class="photo"><img src="../assets/player-rafa.jpg" /></div><div class="foot"><span class="nm">Rafa</span><span class="pt" style="color:var(--mute);font-size:12px">fora</span></div></div>
+          <div class="card sel"><div class="photo"><span class="check">✓</span><img src="../assets/player-nina.jpg" /></div><div class="foot"><span class="nm">Nina</span><span class="pt">10</span></div></div>
+        </div>
+        <div class="cta"><div class="btn">Iniciar jogo</div></div>
+      </div>
+    </div>
+
+    <!-- 3. PLACAR -->
+    <div class="phone" id="s3">
+      <div class="bar"><div class="logo"></div><b>Cachetão</b><span class="scr">3 · Placar</span></div>
+      <div class="body">
+        <div class="rowb"><h2>Placar</h2><span class="hint">Mão 5</span></div>
+        <div class="grid">
+          <div class="card win"><div class="photo"><span class="badge g">líder</span><img src="../assets/player-duda.jpg" /></div><div class="foot"><span class="nm">Duda</span><span class="pt">10</span></div></div>
+          <div class="card"><div class="photo"><img src="../assets/player-bia.jpg" /></div><div class="foot"><span class="nm">Bia</span><span class="pt">9</span></div></div>
+          <div class="card"><div class="photo"><img src="../assets/player-lucas.jpg" /></div><div class="foot"><span class="nm">Lucas</span><span class="pt">8</span></div></div>
+          <div class="card"><div class="photo"><img src="../assets/player-nina.jpg" /></div><div class="foot"><span class="nm">Nina</span><span class="pt">7</span></div></div>
+          <div class="card"><div class="photo"><img src="../assets/player-caio.jpg" /></div><div class="foot"><span class="nm">Caio</span><span class="pt">6</span></div></div>
+          <div class="card"><div class="photo"><img src="../assets/player-rafa.jpg" /></div><div class="foot"><span class="nm">Rafa</span><span class="pt">4</span></div></div>
+        </div>
+        <div class="cta"><div class="btn">Nova mão</div></div>
+      </div>
+    </div>
+
+    <!-- 4. QUEM JOGA -->
+    <div class="phone" id="s4">
+      <div class="bar"><div class="logo"></div><b>Cachetão</b><span class="scr">4 · Quem joga</span></div>
+      <div class="body">
+        <h2>Quem vai jogar esta mão?</h2><div class="sub">toque pra selecionar quem entra</div>
+        <div class="grid">
+          <div class="card sel"><div class="photo"><span class="badge w">joga</span><span class="check">✓</span><img src="../assets/player-duda.jpg" /></div><div class="foot"><span class="nm">Duda</span><span class="pt" style="color:var(--win)">joga</span></div></div>
+          <div class="card sel"><div class="photo"><span class="badge w">joga</span><span class="check">✓</span><img src="../assets/player-lucas.jpg" /></div><div class="foot"><span class="nm">Lucas</span><span class="pt" style="color:var(--win)">joga</span></div></div>
+          <div class="card sel"><div class="photo"><span class="badge w">joga</span><span class="check">✓</span><img src="../assets/player-nina.jpg" /></div><div class="foot"><span class="nm">Nina</span><span class="pt" style="color:var(--win)">joga</span></div></div>
+          <div class="card muted"><div class="photo"><span class="badge m">corre</span><img src="../assets/player-bia.jpg" /></div><div class="foot"><span class="nm">Bia</span><span class="pt" style="color:var(--lose);font-size:13px">−1</span></div></div>
+          <div class="card muted"><div class="photo"><span class="badge m">corre</span><img src="../assets/player-caio.jpg" /></div><div class="foot"><span class="nm">Caio</span><span class="pt" style="color:var(--lose);font-size:13px">−1</span></div></div>
+          <div class="card muted"><div class="photo"><span class="badge m">corre</span><img src="../assets/player-rafa.jpg" /></div><div class="foot"><span class="nm">Rafa</span><span class="pt" style="color:var(--lose);font-size:13px">−1</span></div></div>
+        </div>
+        <div class="callout">Quem não entra corre e perde 1 ponto.</div>
+        <div class="cta"><div class="btn">Continuar</div></div>
+      </div>
+    </div>
+
+    <!-- 5. QUEM GANHOU -->
+    <div class="phone" id="s5">
+      <div class="bar"><div class="logo"></div><b>Cachetão</b><span class="scr">5 · Quem ganhou</span></div>
+      <div class="body">
+        <h2>Quem ganhou a mão?</h2><div class="sub">marque o vencedor — os outros perdem 2</div>
+        <div class="grid">
+          <div class="card win"><div class="photo"><span class="badge g">vence</span><span class="check" style="background:var(--gold)">✓</span><img src="../assets/player-duda.jpg" /></div><div class="foot"><span class="nm">Duda</span><span class="pt">mantém</span></div></div>
+          <div class="card"><div class="photo"><span class="badge l">perde</span><img src="../assets/player-lucas.jpg" /></div><div class="foot"><span class="nm">Lucas</span><span class="pt" style="color:var(--lose)">−2</span></div></div>
+          <div class="card"><div class="photo"><span class="badge l">perde</span><img src="../assets/player-nina.jpg" /></div><div class="foot"><span class="nm">Nina</span><span class="pt" style="color:var(--lose)">−2</span></div></div>
+        </div>
+        <div class="callout n">Fora da disputa: Bia, Caio e Rafa correram (−1).</div>
+        <div class="cta"><div class="btn">Aplicar mão</div></div>
+      </div>
+    </div>
+
+    <!-- 6. RESUMO -->
+    <div class="phone" id="s6">
+      <div class="bar"><div class="logo"></div><b>Cachetão</b><span class="scr">6 · Resumo</span></div>
+      <div class="body">
+        <h2>Resumo da mão 5</h2><div class="sub">o que cada um fez e os novos pontos</div>
+        <div class="grid">
+          <div class="card win"><div class="photo"><span class="badge g">ganhou</span><img src="../assets/player-duda.jpg" /></div><div class="foot"><span class="nm">Duda</span><span class="pt">10</span></div></div>
+          <div class="card"><div class="photo"><span class="badge m">correu</span><img src="../assets/player-bia.jpg" /></div><div class="foot"><span class="nm">Bia</span><span class="pt">8</span></div></div>
+          <div class="card"><div class="photo"><span class="badge l">perdeu</span><img src="../assets/player-lucas.jpg" /></div><div class="foot"><span class="nm">Lucas</span><span class="pt">6</span></div></div>
+          <div class="card"><div class="photo"><span class="badge l">perdeu</span><img src="../assets/player-nina.jpg" /></div><div class="foot"><span class="nm">Nina</span><span class="pt">5</span></div></div>
+          <div class="card"><div class="photo"><span class="badge m">correu</span><img src="../assets/player-caio.jpg" /></div><div class="foot"><span class="nm">Caio</span><span class="pt">5</span></div></div>
+          <div class="card"><div class="photo"><span class="badge m">correu</span><img src="../assets/player-rafa.jpg" /></div><div class="foot"><span class="nm">Rafa</span><span class="pt">3</span></div></div>
+        </div>
+        <div class="cta"><div class="btn ghost">Desfazer</div><div class="btn">Fechar</div></div>
+      </div>
+    </div>
+
+    <!-- 7. FIM DE JOGO -->
+    <div class="phone" id="s7">
+      <div class="bar"><div class="logo"></div><b>Cachetão</b><span class="scr">7 · Fim de jogo</span></div>
+      <div class="body">
+        <h2>Fim de jogo</h2><div class="sub">quando sobra um</div>
+        <div class="winner">
+          <div class="card win"><div class="photo"><span class="badge g">campeã</span><img src="../assets/player-duda.jpg" /></div><div class="foot"><span class="nm">Duda — venceu!</span><span class="pt">6</span></div></div>
+        </div>
+        <div class="hint">Eliminados</div>
+        <div class="elist">
+          <div class="card out"><div class="photo"><span class="badge l">fora</span><img src="../assets/player-lucas.jpg" /></div><div class="foot"><span class="nm">Lucas</span><span class="pt" style="color:var(--lose)">0</span></div></div>
+          <div class="card out"><div class="photo"><span class="badge l">fora</span><img src="../assets/player-caio.jpg" /></div><div class="foot"><span class="nm">Caio</span><span class="pt" style="color:var(--lose)">0</span></div></div>
+        </div>
+        <div class="cta"><div class="btn">Novo jogo</div></div>
+      </div>
+    </div>
+  </body>
+</html>
