@@ -565,6 +565,19 @@
 
       function modalEdit() {
         const p = modal.player;
+        if (modal.confirming) {
+          return `<div class="sheet"><div class="pad">
+            <h3>Excluir jogador?</h3>
+            <div class="photo-pick" style="margin-bottom:14px">
+              <div class="prev">${photoHtml(p)}</div>
+              <div><div style="font-weight:700;font-size:1.05rem">${esc(p.name) || "sem nome"}</div><div class="lab" style="color:var(--dim);font-size:.8rem">Sai do elenco. As partidas já registradas continuam com o nome.</div></div>
+            </div>
+            <div class="actionbar" style="padding:0;background:none">
+              <button class="btn btn-ghost" data-act="cancel-remove" style="flex:1">Voltar</button>
+              <button class="btn btn-primary" data-act="remove-player" style="background:var(--lose);color:#3a0d0d">Excluir</button>
+            </div>
+          </div></div>`;
+        }
         return `<div class="sheet"><div class="pad">
           <h3>${modal.isNew ? "Novo jogador" : "Editar jogador"}</h3>
           <div class="field"><label>Foto</label>
@@ -578,7 +591,7 @@
             <input type="text" id="edit-name" maxlength="18" placeholder="Nome do jogador" value="${esc(p.name)}" />
           </div>
           <div class="actionbar" style="padding:0;background:none;margin-top:4px">
-            ${modal.isNew ? "" : '<button class="btn btn-ghost" data-act="remove-player" style="flex:0 0 auto;color:var(--lose)">Excluir</button>'}
+            ${modal.isNew ? "" : '<button class="btn btn-ghost" data-act="ask-remove" style="flex:0 0 auto;color:var(--lose)">Excluir</button>'}
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
             <button class="btn btn-primary" data-act="save-player">Salvar</button>
           </div>
@@ -941,9 +954,15 @@
             if (fromGame) toast(p.name + " cadastrado no elenco");
             break;
           }
+          case "ask-remove": {
+            const input = document.getElementById("edit-name");
+            if (input) modal.player.name = input.value;
+            modal.confirming = true; renderModal(); break;
+          }
+          case "cancel-remove": modal.confirming = false; renderModal(); break;
           case "remove-player": {
             state.roster = state.roster.filter((x) => x.id !== modal.player.id);
-            closeModal(); save(); render(); break;
+            closeModal(); save(); render(); toast("Jogador excluído"); break;
           }
           case "toggle-reorder": state._reorder = !state._reorder; render(); break;
           case "open-add-to-game": modal = { type: "addToGame" }; renderModal(); break;
