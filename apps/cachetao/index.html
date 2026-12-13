@@ -89,6 +89,7 @@
       .card.win .foot { background: rgba(242,193,78,.16); }
       .card.out { opacity: .55; border-style: dashed; }
       .card.leader { border-color: rgba(242,193,78,.6); }
+      .card.flash { box-shadow: 0 0 0 2px var(--gold); }
       .card.lastlife { border: 2px solid var(--lose); box-shadow: 0 0 14px rgba(255,107,107,.3); }
       .card.lastlife .foot { background: rgba(255,107,107,.14); }
       .pt.one { color: var(--lose) !important; font-size: 1.15rem; }
@@ -389,11 +390,21 @@
       }
 
       function render() {
+        const prev = document.querySelector("#app .scroll");
+        const keep = prev ? prev.scrollTop : 0;
+        const focusId = state._focusId || null;
         const s = state.ui.screen;
         if (s === "roster") renderRoster();
         else if (s === "newgame") renderNewGame();
         else renderScore();
+        state._focusId = null;
         if (modal) renderModal();
+        const sc = document.querySelector("#app .scroll");
+        if (!sc) return;
+        if (focusId) {
+          const el = sc.querySelector('[data-id="' + (window.CSS && CSS.escape ? CSS.escape(focusId) : focusId) + '"]');
+          if (el) el.scrollIntoView({ block: "center" });
+        } else if (keep) sc.scrollTop = keep;
       }
 
       function renderRoster() {
@@ -411,7 +422,7 @@
               </div>
             </div>`;
           }
-          return `<div class="card" data-act="edit-player" data-id="${p.id}">
+          return `<div class="card ${state._focusId === p.id ? "flash" : ""}" data-act="edit-player" data-id="${esc(p.id)}">
             <div class="photo"><span class="badge m">perfil</span>${photoHtml(p)}</div>
             <div class="foot"><span class="nm">${esc(p.name) || "<i>sem nome</i>"}</span><span class="pt" style="color:var(--dim);font-size:.8rem">editar</span></div>
           </div>`;
@@ -878,6 +889,8 @@
         const f = fileInput.files && fileInput.files[0];
         fileInput.value = "";
         if (!f || !modal || modal.type !== "edit") return;
+        const typed = document.getElementById("edit-name");
+        if (typed) modal.player.name = typed.value;
         const data = await resizeImage(f);
         if (data) { modal.player.photo = data; renderModal(); }
       });
@@ -918,6 +931,7 @@
               closeModal(); save(); render(); toast(p.name + " cadastrado no elenco. Mesa cheia (máx. " + GAME_MAX + ")"); break;
             }
             const fromGame = state.ui.screen === "score";
+            state._focusId = p.id;
             closeModal(); save(); render();
             if (fromGame) toast(p.name + " cadastrado no elenco");
             break;
