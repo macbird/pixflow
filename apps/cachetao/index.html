@@ -139,31 +139,12 @@
 
       .toast { position: fixed; left: 50%; bottom: calc(var(--sb) + 74px); transform: translateX(-50%); background: #0a1f17; border: 1px solid var(--line); padding: 10px 15px; border-radius: 11px; font-size: .86rem; z-index: 70; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
 
-      /* Portrait rotate hint */
-      .rotate { display: none; }
-      @media (orientation: portrait) {
-        #app { display: none; }
-        .rotate {
-          display: flex; position: fixed; inset: 0; z-index: 90;
-          flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-          text-align: center; padding: 30px; color: var(--text);
-        }
-        .rotate .ph { width: 54px; height: 90px; border: 3px solid var(--gold); border-radius: 12px; animation: tilt 1.6s ease-in-out infinite; }
-        .rotate p { color: var(--dim); max-width: 280px; }
-      }
-      @keyframes tilt { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-90deg); } }
-
       .rules { color: var(--dim); font-size: .82rem; line-height: 1.55; }
       .rules .k { font-weight: 800; }
       .rules .k.win { color: var(--win); } .rules .k.run { color: var(--gold); } .rules .k.lose { color: var(--lose); }
     </style>
   </head>
   <body>
-    <div class="rotate">
-      <div class="ph"></div>
-      <h2>Gire o celular</h2>
-      <p>O Cachetão funciona na horizontal. Vire o aparelho pra deitar a tela.</p>
-    </div>
     <div id="app"></div>
     <input id="file-input" type="file" accept="image/*" capture="environment" style="display:none" />
     <input id="import-input" type="file" accept="application/json,.json" style="display:none" />
@@ -574,15 +555,11 @@
         const el = document.documentElement;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) {
           const req = el.requestFullscreen || el.webkitRequestFullscreen;
-          if (req) Promise.resolve(req.call(el)).then(lockLandscape).catch(() => {});
+          if (req) Promise.resolve(req.call(el)).catch(() => {});
         } else {
           (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
         }
       }
-      function lockLandscape() {
-        try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); } catch {}
-      }
-
       /* ---------------- Backup ---------------- */
       function exportBackup() {
         const data = JSON.stringify({ app: "cachetao", v: 1, state }, null, 2);
@@ -726,7 +703,7 @@
           start_url: ".",
           scope: ".",
           display: "fullscreen",
-          orientation: "landscape",
+          orientation: "any",
           background_color: "#072a1f",
           theme_color: "#0b3d2e",
           lang: "pt-BR",
