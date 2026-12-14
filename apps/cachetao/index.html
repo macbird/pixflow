@@ -206,6 +206,24 @@
       .rules { color: var(--dim); font-size: .82rem; line-height: 1.55; }
       .rules .k { font-weight: 800; }
       .rules .k.win { color: var(--win); } .rules .k.run { color: var(--gold); } .rules .k.lose { color: var(--lose); }
+
+      /* Tela inicial */
+      .home-hero { text-align: center; padding: 18px 8px 8px; }
+      .home-hero .mark { width: 72px; height: 72px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(160deg, #f2c14e, #cf9d2c); box-shadow: 0 12px 28px rgba(0,0,0,.28); }
+      .home-hero .mark svg { width: 48px; height: 48px; }
+      .home-hero h2 { margin: 0; font-size: 1.7rem; letter-spacing: .2px; }
+      .home-hero p { margin: 6px 0 0; color: var(--dim); font-size: .9rem; }
+      .home-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 18px; }
+      @media (min-width: 520px) { .home-grid { grid-template-columns: 1fr 1fr; } }
+      .hcard { appearance: none; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); color: var(--text); border-radius: 16px; padding: 16px; text-align: left; cursor: pointer; display: flex; gap: 12px; align-items: center; min-height: 92px; width: 100%; }
+      .hcard:active { transform: scale(.985); }
+      .hcard:disabled { opacity: .45; cursor: default; }
+      .hcard .ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.35rem; flex: none; background: rgba(242,193,78,.16); border: 1px solid rgba(242,193,78,.35); }
+      .hcard.primary .ic { background: rgba(53,199,122,.18); border-color: rgba(53,199,122,.4); }
+      .hcard.muted-card { opacity: .72; }
+      .hcard .tx { min-width: 0; }
+      .hcard .tx b { display: block; font-size: 1.05rem; }
+      .hcard .tx span { display: block; margin-top: 3px; color: var(--dim); font-size: .78rem; line-height: 1.35; }
     </style>
   </head>
   <body>
@@ -223,7 +241,7 @@
         config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, cols3: false },
         game: null,
         games: [],
-        ui: { screen: "roster" },
+        ui: { screen: "home" },
       });
 
       let state = DEFAULT();
@@ -458,7 +476,8 @@
         const keep = prev ? prev.scrollTop : 0;
         const focusId = state._focusId || null;
         const s = state.ui.screen;
-        if (s === "roster") renderRoster();
+        if (s === "home") renderHome();
+        else if (s === "roster") renderRoster();
         else if (s === "newgame") renderNewGame();
         else renderScore();
         state._focusId = null;
@@ -469,6 +488,29 @@
           const el = sc.querySelector('[data-id="' + (window.CSS && CSS.escape ? CSS.escape(focusId) : focusId) + '"]');
           if (el) el.scrollIntoView({ block: "center" });
         } else if (keep) sc.scrollTop = keep;
+      }
+
+      function renderHome() {
+        const n = namedRoster().length;
+        const ready = n >= 2;
+        const active = state.game && !state.game.finished;
+        const games = (state.games || []).length;
+        app.innerHTML = `
+          ${topbar({ right: `<button class="iconbtn" data-act="open-options">⚙</button><button class="iconbtn" data-act="menu">⋯</button>`, sub: "Início" })}
+          <div class="scroll">
+            <div class="home-hero">
+              <div class="mark">${LOGO}</div>
+              <h2>Cachetão</h2>
+              <p>Placar da mesa · ${n} ${n === 1 ? "jogador" : "jogadores"} no elenco</p>
+            </div>
+            <div class="home-grid">
+              ${active ? `<button class="hcard primary" data-act="resume-game"><span class="ic">▶</span><span class="tx"><b>Continuar partida</b><span>Voltar ao placar em andamento</span></span></button>` : ""}
+              <button class="hcard primary" data-act="to-newgame" ${ready ? "" : "disabled"} style="${ready ? "" : "opacity:.5"}"><span class="ic">♠</span><span class="tx"><b>Nova partida</b><span>${ready ? "Escolher quem entra na mesa" : "Cadastre ao menos 2 jogadores"}</span></span></button>
+              <button class="hcard" data-act="home-add-player"><span class="ic">＋</span><span class="tx"><b>Adicionar jogador</b><span>Foto e nome no elenco</span></span></button>
+              <button class="hcard" data-act="open-games"><span class="ic">📋</span><span class="tx"><b>Histórico</b><span>${games ? games + (games === 1 ? " partida" : " partidas") + " registradas" : "Partidas e mãos anteriores"}</span></span></button>
+              <button class="hcard" data-act="to-roster"><span class="ic">👥</span><span class="tx"><b>Elenco</b><span>Editar, reordenar e gerenciar jogadores</span></span></button>
+            </div>
+          </div>`;
       }
 
       function renderRoster() {
@@ -502,10 +544,9 @@
             <div class="callout">${reorder ? "Use ◀ ▶ para mudar a ordem. A ordem fica salva para os próximos jogos." : "O elenco não tem limite. Na partida, a mesa aceita no máximo " + GAME_MAX + "."}</div>
           </div>
           <div class="actionbar">
+            ${reorder ? "" : `<button class="btn btn-ghost" data-act="to-home" title="Início">⌂</button>`}
             ${!reorder && state.game && !state.game.finished ? `<button class="btn btn-primary" data-act="resume-game">Continuar</button>` : `<button class="btn btn-primary" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo jogo</button>`}
-            ${!reorder ? `<button class="btn btn-ghost" data-act="open-games" title="Histórico de partidas">📋</button>` : ""}
             ${reorder ? "" : `<button class="btn btn-ghost" data-act="add-player">+ Jogador</button>`}
-            ${!reorder && state.game && !state.game.finished ? `<button class="btn btn-ghost" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo</button>` : ""}
           </div>`;
       }
 
@@ -521,7 +562,7 @@
         }).join("");
         const canStart = sel.size >= 2 && sel.size <= GAME_MAX;
         app.innerHTML = `
-          ${topbar({ right: `<button class="iconbtn" data-act="to-roster">Elenco</button>`, sub: "Novo jogo" })}
+          ${topbar({ right: `<button class="iconbtn" data-act="open-options">⚙</button><button class="iconbtn" data-act="to-home">⌂</button>`, sub: "Novo jogo" })}
           <div class="scroll">
             <div class="config">
               <span class="lab">Pontos iniciais</span>
@@ -595,7 +636,7 @@
           <div class="actionbar">
             ${reorder
               ? `<button class="btn btn-primary" data-act="toggle-game-reorder">✓ Concluir</button>`
-              : `<button class="btn btn-ghost" data-act="to-roster" title="Elenco">⌂</button>
+              : `<button class="btn btn-ghost" data-act="to-home" title="Início">⌂</button>
                  <button class="btn btn-ghost" data-act="undo" title="Desfazer" ${g.hands.length ? "" : "disabled"}>↶</button>
                  ${g.finished ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
                  ${g.finished || g.participants.length < 2 ? "" : `<button class="btn btn-ghost" data-act="toggle-game-reorder" title="Reordenar">⇅</button>`}
@@ -686,7 +727,7 @@
       function modalLeave() {
         return `<div class="sheet" style="max-width:380px"><div class="pad">
           <h3>Sair da partida?</h3>
-          <div class="callout">A partida em andamento continua salva. Você pode voltar pelo botão Continuar.</div>
+          <div class="callout">A partida em andamento continua salva. Você pode voltar pelo card Continuar na tela inicial.</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Ficar</button>
             <button class="btn btn-primary" data-act="confirm-leave">Sair</button>
@@ -1206,13 +1247,23 @@
           }
 
           /* newgame */
+          case "to-home": {
+            if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
+            state._gameReorder = false; state._reorder = false; state.ui.screen = "home"; render(); break;
+          }
           case "to-newgame": state._sel = null; state._reorder = false; state._gameReorder = false; state.ui.screen = "newgame"; render(); break;
           case "to-roster": {
             if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
             state._gameReorder = false; state.ui.screen = "roster"; render(); break;
           }
-          case "confirm-leave": state._gameReorder = false; state.ui.screen = "roster"; closeModal(); save(); render(); break;
+          case "confirm-leave": state._gameReorder = false; state.ui.screen = "home"; closeModal(); save(); render(); break;
           case "resume-game": if (state.game) { state.ui.screen = "score"; render(); } break;
+          case "home-add-player": {
+            state.ui.screen = "roster";
+            const p = { id: uid(), name: "", photo: null };
+            modal = { type: "edit", player: p, isNew: true };
+            render(); break;
+          }
           case "toggle-part": {
             if (!state._sel) state._sel = new Set();
             if (state._sel.has(id)) state._sel.delete(id);
@@ -1360,7 +1411,7 @@
         if (saved && Array.isArray(saved.roster)) {
           state = Object.assign(DEFAULT(), saved);
           state.config = Object.assign(DEFAULT().config, saved.config || {});
-          state.ui = saved.ui || { screen: state.game ? "score" : "roster" };
+          state.ui = saved.ui || { screen: state.game && !state.game.finished ? "score" : "home" };
           state._sel = null;
         }
         render();
