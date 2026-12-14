@@ -638,7 +638,7 @@
               ? `<button class="btn btn-primary" data-act="toggle-game-reorder">✓ Concluir</button>`
               : `<button class="btn btn-ghost" data-act="to-home" title="Início">⌂</button>
                  <button class="btn btn-ghost" data-act="undo" title="Desfazer" ${g.hands.length ? "" : "disabled"}>↶</button>
-                 ${g.finished ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
+                 ${g.finished || g.participants.length >= GAME_MAX ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
                  ${g.finished || g.participants.length < 2 ? "" : `<button class="btn btn-ghost" data-act="toggle-game-reorder" title="Reordenar">⇅</button>`}
                  ${g.finished
                    ? `<button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
@@ -868,7 +868,7 @@
             : (!full ? `<div class="empty" style="padding:14px">Todos do elenco já estão na partida.</div>` : "")}
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Fechar</button>
-            <button class="btn btn-primary" data-act="${full ? "add-roster-only" : "add-new-ingame"}">${full ? "+ Cadastrar no elenco" : "+ Cadastrar novo"}</button>
+            ${full ? "" : '<button class="btn btn-primary" data-act="add-new-ingame">+ Cadastrar novo</button>'}
           </div>
         </div></div>`;
       }
@@ -1010,7 +1010,7 @@
           <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
             ${hasHands ? '<button class="btn btn-ghost" data-act="open-history" style="flex:1;justify-content:flex-start">🕑 Histórico de mãos</button>' : ""}
             <button class="btn btn-ghost" data-act="open-games" style="flex:1;justify-content:flex-start">📋 Histórico de partidas</button>
-            ${activeGame ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
+            ${activeGame && state.game.participants.length < GAME_MAX ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
             <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
             <div class="row-opts" style="width:100%"><span class="lab">Cards em 3 colunas</span>
               <div class="toggle ${state.config.cols3 ? "on" : ""}" data-act="toggle-cols"><div class="k"></div></div>
