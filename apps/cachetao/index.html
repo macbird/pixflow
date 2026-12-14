@@ -672,11 +672,6 @@
         const ready = n >= 2;
         const active = state.game && !state.game.finished;
         const games = (state.games || []).length;
-        const lastIds = lastTableIds();
-        const lastNames = lastIds.map((id) => (playerById(id) || {}).name).filter(Boolean);
-        const lastLabel = lastNames.length
-          ? lastNames.slice(0, 3).join(", ") + (lastNames.length > 3 ? "…" : "")
-          : "";
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="open-options">⚙</button><button class="iconbtn" data-act="menu">⋯</button>`, sub: "Início" })}
           <div class="scroll">
@@ -687,8 +682,7 @@
             </div>
             <div class="home-grid">
               ${active ? `<button class="hcard primary" data-act="resume-game"><span class="ic">▶</span><span class="tx"><b>Continuar partida</b><span>Voltar ao placar em andamento</span></span></button>` : ""}
-              ${lastIds.length >= 2 ? `<button class="hcard ${active ? "" : "primary"}" data-act="same-table"><span class="ic">↻</span><span class="tx"><b>Mesma mesa</b><span>${lastIds.length} jogadores · ${esc(lastLabel)}</span></span></button>` : ""}
-              <button class="hcard ${active || lastIds.length >= 2 ? "" : "primary"}" data-act="to-newgame" ${ready ? "" : "disabled"} style="${ready ? "" : "opacity:.5"}"><span class="ic">♠</span><span class="tx"><b>Nova partida</b><span>${ready ? "Escolher quem entra na mesa" : "Cadastre ao menos 2 jogadores"}</span></span></button>
+              <button class="hcard ${active ? "" : "primary"}" data-act="to-newgame" ${ready ? "" : "disabled"} style="${ready ? "" : "opacity:.5"}"><span class="ic">♠</span><span class="tx"><b>Nova partida</b><span>${ready ? "Escolher quem entra na mesa" : "Cadastre ao menos 2 jogadores"}</span></span></button>
               <button class="hcard" data-act="home-add-player"><span class="ic">＋</span><span class="tx"><b>Adicionar jogador</b><span>Foto e nome no elenco</span></span></button>
               <button class="hcard" data-act="open-games"><span class="ic">📋</span><span class="tx"><b>Histórico</b><span>${games ? games + (games === 1 ? " partida" : " partidas") + " registradas" : "Partidas e mãos anteriores"}</span></span></button>
               <button class="hcard" data-act="open-ranking"><span class="ic">🏆</span><span class="tx"><b>Ranking</b><span>Vitórias nas partidas finalizadas</span></span></button>
@@ -1350,7 +1344,6 @@
             </div>
             ${inGame ? '<button class="btn btn-ghost" data-act="board-only" style="flex:1;justify-content:flex-start">▣ Placar grande</button>' : ""}
             <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
-            ${!activeGame && lastTableIds().length >= 2 ? '<button class="btn btn-ghost" data-act="same-table" style="flex:1;justify-content:flex-start">↻ Mesma mesa</button>' : ""}
             ${inGame ? '<button class="btn btn-ghost" data-act="reset-game" style="flex:1;justify-content:flex-start">↺ Reiniciar partida</button>' : ""}
             <button class="btn btn-ghost" data-act="export" style="flex:1;justify-content:flex-start">⇩ Exportar backup</button>
             <button class="btn btn-ghost" data-act="import" style="flex:1;justify-content:flex-start">⇧ Importar backup</button>
