@@ -448,9 +448,10 @@
             <div class="callout">${reorder ? "Use ◀ ▶ para mudar a ordem. A ordem fica salva para os próximos jogos." : "O elenco não tem limite. Na partida, a mesa aceita no máximo " + GAME_MAX + "."}</div>
           </div>
           <div class="actionbar">
+            ${!reorder && state.game && !state.game.finished ? `<button class="btn btn-primary" data-act="resume-game">Continuar</button>` : `<button class="btn btn-primary" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo jogo</button>`}
             ${!reorder ? `<button class="btn btn-ghost" data-act="open-games" title="Histórico de partidas">📋</button>` : ""}
             ${reorder ? "" : `<button class="btn btn-ghost" data-act="add-player">+ Jogador</button>`}
-            <button class="btn btn-primary" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo jogo</button>
+            ${!reorder && state.game && !state.game.finished ? `<button class="btn btn-ghost" data-act="to-newgame" ${ready ? "" : "disabled"}>Novo</button>` : ""}
           </div>`;
       }
 
@@ -567,6 +568,7 @@
         else if (modal.type === "history") el.innerHTML = modalHistory();
         else if (modal.type === "games") el.innerHTML = modalGames();
         else if (modal.type === "gameDetail") el.innerHTML = modalGameDetail();
+        else if (modal.type === "leave") el.innerHTML = modalLeave();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
         const sheet = el.querySelector(".sheet");
         if (sheet && keep) sheet.scrollTop = keep;
@@ -604,6 +606,17 @@
             ${modal.isNew ? "" : '<button class="btn btn-ghost" data-act="ask-remove" style="flex:0 0 auto;color:var(--lose)">Excluir</button>'}
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
             <button class="btn btn-primary" data-act="save-player">Salvar</button>
+          </div>
+        </div></div>`;
+      }
+
+      function modalLeave() {
+        return `<div class="sheet" style="max-width:380px"><div class="pad">
+          <h3>Sair da partida?</h3>
+          <div class="callout">A partida em andamento continua salva. Você pode voltar pelo botão Continuar.</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Ficar</button>
+            <button class="btn btn-primary" data-act="confirm-leave">Sair</button>
           </div>
         </div></div>`;
       }
@@ -1036,7 +1049,12 @@
 
           /* newgame */
           case "to-newgame": state._sel = null; state._reorder = false; state._gameReorder = false; state.ui.screen = "newgame"; render(); break;
-          case "to-roster": state._gameReorder = false; state.ui.screen = "roster"; render(); break;
+          case "to-roster": {
+            if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
+            state._gameReorder = false; state.ui.screen = "roster"; render(); break;
+          }
+          case "confirm-leave": state._gameReorder = false; state.ui.screen = "roster"; closeModal(); save(); render(); break;
+          case "resume-game": if (state.game) { state.ui.screen = "score"; render(); } break;
           case "toggle-part": {
             if (!state._sel) state._sel = new Set();
             if (state._sel.has(id)) state._sel.delete(id);
