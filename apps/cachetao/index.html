@@ -644,22 +644,27 @@
       }
 
       function renderNewGame() {
-        if (!state._sel) state._sel = new Set(namedRoster().slice(0, GAME_MAX).map((p) => p.id));
+        if (!Array.isArray(state._sel)) state._sel = [];
         const sel = state._sel;
+        const selected = new Set(sel);
         const all = namedRoster();
         const q = state._newgameFilter || "";
-        const list = all.filter((p) => matchesNameFilter(p.name, q));
+        const filtered = all.filter((p) => matchesNameFilter(p.name, q));
+        const selectedList = sel.map((id) => playerById(id)).filter((p) => p && matchesNameFilter(p.name, q));
+        const unselectedList = filtered.filter((p) => !selected.has(p.id));
+        const list = [...selectedList, ...unselectedList];
         const cards = list.map((p) => {
-          const on = sel.has(p.id);
+          const on = selected.has(p.id);
+          const seat = on ? sel.indexOf(p.id) + 1 : 0;
           return `<div class="card ${on ? "sel" : "muted"}" data-act="toggle-part" data-id="${p.id}">
-            <div class="photo">${on ? '<span class="check">✓</span>' : '<span class="badge m">fora</span>'}${photoHtml(p)}</div>
+            <div class="photo">${on ? `<span class="badge ord">#${seat}</span><span class="check">✓</span>` : '<span class="badge m">fora</span>'}${photoHtml(p)}</div>
             <div class="foot"><span class="nm">${esc(p.name)}</span><span class="pt" style="${on ? "" : "color:var(--mute)"}">${state.config.startingPoints}</span></div>
           </div>`;
         }).join("");
-        const canStart = sel.size >= 2 && sel.size <= GAME_MAX;
+        const canStart = sel.length >= 2 && sel.length <= GAME_MAX;
         const hint = q.trim()
-          ? `${list.length} de ${all.length} · ${sel.size}/${GAME_MAX} na mesa`
-          : `${sel.size}/${GAME_MAX} na mesa`;
+          ? `${filtered.length} de ${all.length} · ${sel.length}/${GAME_MAX} na mesa`
+          : `${sel.length}/${GAME_MAX} na mesa`;
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="open-options">⚙</button><button class="iconbtn" data-act="to-home">⌂</button>`, sub: "Novo jogo" })}
           <div class="scroll">
@@ -678,6 +683,7 @@
             ${list.length
               ? `<div class="grid">${cards}</div>`
               : `<div class="empty">${q.trim() ? `Nenhum jogador com “${esc(q.trim())}”.` : "Cadastre jogadores no elenco primeiro."}</div>`}
+            <div class="callout n">Toque na ordem da mesa: o 1º selecionado fica #1, e assim por diante.</div>
           </div>
           <div class="actionbar">
             <button class="btn btn-primary" data-act="start-game" ${canStart ? "" : "disabled"}>Iniciar jogo</button>
@@ -1419,10 +1425,11 @@
             render(); break;
           }
           case "toggle-part": {
-            if (!state._sel) state._sel = new Set();
-            if (state._sel.has(id)) state._sel.delete(id);
-            else if (state._sel.size >= GAME_MAX) { toast("Máximo de " + GAME_MAX + " jogadores na mesa"); break; }
-            else state._sel.add(id);
+            if (!Array.isArray(state._sel)) state._sel = [];
+            const i = state._sel.indexOf(id);
+            if (i >= 0) state._sel.splice(i, 1);
+            else if (state._sel.length >= GAME_MAX) { toast("Máximo de " + GAME_MAX + " jogadores na mesa"); break; }
+            else state._sel.push(id);
             buzz(6); render(); break;
           }
           case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); render(); break; }
@@ -1435,7 +1442,11 @@
           }
           case "toggle-buyback": state.config.buyback = !state.config.buyback; save(); renderModal(); break;
           case "toggle-cols": state.config.cols3 = !state.config.cols3; save(); render(); break;
-          case "start-game": { const ids = namedRoster().map((p) => p.id).filter((x) => state._sel.has(x)); if (ids.length >= 2 && ids.length <= GAME_MAX) startGame(ids); break; }
+          case "start-game": {
+            const ids = (Array.isArray(state._sel) ? state._sel : []).filter((id) => playerById(id));
+            if (ids.length >= 2 && ids.length <= GAME_MAX) startGame(ids);
+            break;
+          }
 
           /* score */
           case "new-hand": {
