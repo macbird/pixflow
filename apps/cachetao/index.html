@@ -76,6 +76,13 @@
 
       /* Grid of player cards */
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+      body.cols3 .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      body.cols3 .card .foot { padding: 4px 5px; gap: 3px; }
+      body.cols3 .card .foot .nm { font-size: .68rem; }
+      body.cols3 .card .foot .pt { font-size: .86rem; }
+      body.cols3 .badge { font-size: .48rem; padding: 1px 4px; top: 3px; left: 3px; }
+      body.cols3 .check { width: 16px; height: 16px; font-size: .65rem; top: 3px; right: 3px; }
+      body.cols3 .add small { font-size: .58rem; }
       .card { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); position: relative; cursor: pointer; }
       .card .photo { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0d1f18; display: grid; place-items: center; }
       .card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -208,7 +215,7 @@
       const GAME_MAX = 12;
       const DEFAULT = () => ({
         roster: [],
-        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false },
+        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, cols3: false },
         game: null,
         games: [],
         ui: { screen: "roster" },
@@ -400,6 +407,7 @@
       }
 
       function render() {
+        document.body.classList.toggle("cols3", !!state.config.cols3);
         const prev = document.querySelector("#app .scroll");
         const keep = prev ? prev.scrollTop : 0;
         const focusId = state._focusId || null;
@@ -635,6 +643,9 @@
           ${step("Perdeu perde", "loseVal", 0, 10)}
           <div class="row-opts"><span class="lab">Recompra de vida</span>
             <div class="toggle ${c.buyback ? "on" : ""}" data-act="toggle-buyback"><div class="k"></div></div>
+          </div>
+          <div class="row-opts"><span class="lab">Cards em 3 colunas</span>
+            <div class="toggle ${c.cols3 ? "on" : ""}" data-act="toggle-cols"><div class="k"></div></div>
           </div>
           <div class="rules" style="margin-top:8px"><span class="k win">Ganhou</span> mantém · <span class="k run">Correu</span> −${c.runVal} · <span class="k lose">Perdeu</span> −${c.loseVal}</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px"><button class="btn btn-primary" data-act="close-modal">Pronto</button></div>
@@ -883,6 +894,9 @@
             <button class="btn btn-ghost" data-act="open-games" style="flex:1;justify-content:flex-start">📋 Histórico de partidas</button>
             ${activeGame ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
             <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
+            <div class="row-opts" style="width:100%"><span class="lab">Cards em 3 colunas</span>
+              <div class="toggle ${state.config.cols3 ? "on" : ""}" data-act="toggle-cols"><div class="k"></div></div>
+            </div>
             <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
             ${inGame ? '<button class="btn btn-ghost" data-act="reset-game" style="flex:1;justify-content:flex-start">↺ Reiniciar partida</button>' : ""}
             <button class="btn btn-ghost" data-act="export" style="flex:1;justify-content:flex-start">⇩ Exportar backup</button>
@@ -1092,6 +1106,7 @@
             save(); renderModal(); break;
           }
           case "toggle-buyback": state.config.buyback = !state.config.buyback; save(); renderModal(); break;
+          case "toggle-cols": state.config.cols3 = !state.config.cols3; save(); render(); break;
           case "start-game": { const ids = namedRoster().map((p) => p.id).filter((x) => state._sel.has(x)); if (ids.length >= 2 && ids.length <= GAME_MAX) startGame(ids); break; }
 
           /* score */
