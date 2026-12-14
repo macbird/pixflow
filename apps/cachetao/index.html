@@ -183,10 +183,14 @@
       .field { margin-bottom: 14px; }
       .field label { display: block; font-size: .78rem; color: var(--dim); margin-bottom: 6px; }
       .field input[type=text], .field input[type=date] { width: 100%; background: var(--surface); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px; font-size: 1rem; outline: none; color-scheme: dark; }
-      .photo-pick { display: flex; align-items: center; gap: 12px; }
+      .photo-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
       .photo-pick .prev { width: 96px; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #0d1f18; display: grid; place-items: center; border: 1px solid var(--line); flex: none; }
       .photo-pick .prev img { width: 100%; height: 100%; object-fit: cover; }
       .photo-pick .prev .ini { font-size: 1.3rem; font-weight: 800; color: #0d1f18; }
+      .crop-stage { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #06150f; border: 1px solid var(--line); touch-action: none; cursor: grab; }
+      .crop-stage:active { cursor: grabbing; }
+      .crop-stage img { position: absolute; left: 50%; top: 50%; transform-origin: center center; pointer-events: none; user-select: none; max-width: none; }
+      .crop-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
       .row-opts { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; }
       .toggle { width: 46px; height: 28px; border-radius: 14px; background: var(--surface-3); position: relative; cursor: pointer; border: 1px solid var(--line); flex: none; }
       .toggle .k { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--mute); transition: all .15s; }
@@ -289,29 +293,70 @@
         return `<div class="${cls || "ini"}" style="background:${colorFor(pl.id)};width:100%;height:100%;display:grid;place-items:center;color:#0d1f18;font-weight:800">${esc(initials(pl.name))}</div>`;
       }
 
-      function resizeImage(file, max = 560) {
+      function loadImageData(fileOrUrl) {
         return new Promise((res) => {
-          const r = new FileReader();
-          r.onload = () => {
+          const done = (src) => {
             const img = new Image();
-            img.onload = () => {
-              // Recorta em 16:9 cobrindo o quadro.
-              const targetRatio = 16 / 9;
-              let sw = img.width, sh = Math.round(sw / targetRatio);
-              if (sh > img.height) { sh = img.height; sw = Math.round(sh * targetRatio); }
-              const sx = Math.round((img.width - sw) / 2), sy = Math.round((img.height - sh) / 2);
-              const w = Math.min(max, sw), h = Math.round(w / targetRatio);
-              const c = document.createElement("canvas");
-              c.width = w; c.height = h;
-              c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
-              res(c.toDataURL("image/jpeg", 0.82));
-            };
+            img.onload = () => res(img);
             img.onerror = () => res(null);
-            img.src = r.result;
+            img.src = src;
           };
+          if (typeof fileOrUrl === "string") return done(fileOrUrl);
+          const r = new FileReader();
+          r.onload = () => done(r.result);
           r.onerror = () => res(null);
-          r.readAsDataURL(file);
+          r.readAsDataURL(fileOrUrl);
         });
+      }
+
+      function cropLayout(c, sw, sh) {
+        const ratio = c.w / c.h;
+        let dw, dh;
+        if (sw / sh > ratio) { dw = sw * c.scale; dh = dw / ratio; }
+        else { dh = sh * c.scale; dw = dh * ratio; }
+        let cx = sw / 2 + c.ox * sw - dw / 2;
+        let cy = sh / 2 + c.oy * sh - dh / 2;
+        cx = Math.min(0, Math.max(sw - dw, cx));
+        cy = Math.min(0, Math.max(sh - dh, cy));
+        c.ox = ((cx + dw / 2) - sw / 2) / sw;
+        c.oy = ((cy + dh / 2) - sh / 2) / sh;
+        return { dw, dh, cx, cy };
+      }
+
+      function cropCover(img, crop, max = 560) {
+        const sw = 320, sh = Math.round(sw * 9 / 16);
+        const { dw, dh, cx, cy } = cropLayout(crop, sw, sh);
+        const sx = (-cx / dw) * img.width;
+        const sy = (-cy / dh) * img.height;
+        const cw = (sw / dw) * img.width;
+        const ch = (sh / dh) * img.height;
+        const w = Math.min(max, Math.round(cw));
+        const h = Math.round(w * 9 / 16);
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d").drawImage(img, sx, sy, cw, ch, 0, 0, w, h);
+        return canvas.toDataURL("image/jpeg", 0.82);
+      }
+
+      function startCrop(img) {
+        if (!modal || modal.type !== "edit" || !img) return;
+        modal.crop = { src: img.src, w: img.width, h: img.height, scale: 1, ox: 0, oy: 0 };
+        renderModal();
+        requestAnimationFrame(paintCrop);
+      }
+
+      function paintCrop() {
+        if (!modal || !modal.crop) return;
+        const stage = document.getElementById("crop-stage");
+        const img = document.getElementById("crop-img");
+        if (!stage || !img) return;
+        const c = modal.crop;
+        const { dw, dh, cx, cy } = cropLayout(c, stage.clientWidth, stage.clientHeight);
+        img.style.width = dw + "px";
+        img.style.height = dh + "px";
+        img.style.left = "0";
+        img.style.top = "0";
+        img.style.transform = "translate(" + cx + "px," + cy + "px)";
       }
 
       /* ---------------- Game helpers ---------------- */
@@ -582,6 +627,7 @@
         else if (modal.type === "menu") el.innerHTML = modalMenu();
         const sheet = el.querySelector(".sheet");
         if (sheet && keep) sheet.scrollTop = keep;
+        if (modal.type === "edit" && modal.crop) requestAnimationFrame(paintCrop);
       }
       function closeModal() { modal = null; const el = document.getElementById("backdrop"); if (el) el.remove(); }
 
@@ -600,6 +646,22 @@
             </div>
           </div></div>`;
         }
+        if (modal.crop) {
+          return `<div class="sheet" style="max-width:520px"><div class="pad">
+            <h3>Recortar foto</h3>
+            <div class="callout n" style="margin-top:0;margin-bottom:10px">Arraste para centralizar. Use + / − para aproximar.</div>
+            <div id="crop-stage" class="crop-stage"><img id="crop-img" src="${modal.crop.src}" alt="" draggable="false" /></div>
+            <div class="crop-tools">
+              <button class="iconbtn" data-act="crop-zoom" data-dir="-1">−</button>
+              <button class="iconbtn" data-act="crop-center">Centralizar</button>
+              <button class="iconbtn" data-act="crop-zoom" data-dir="1">+</button>
+            </div>
+            <div class="actionbar" style="padding:0;background:none;margin-top:12px">
+              <button class="btn btn-ghost" data-act="crop-cancel" style="flex:1">Voltar</button>
+              <button class="btn btn-primary" data-act="crop-apply">Usar foto</button>
+            </div>
+          </div></div>`;
+        }
         return `<div class="sheet"><div class="pad">
           <h3>${modal.isNew ? "Novo jogador" : "Editar jogador"}</h3>
           <div class="field"><label>Foto</label>
@@ -607,7 +669,7 @@
               <div class="prev">${photoHtml(p)}</div>
               <button class="iconbtn" data-act="pick-camera">📷 Câmera</button>
               <button class="iconbtn" data-act="pick-photo">🖼 Galeria</button>
-              ${p.photo ? '<button class="iconbtn" data-act="clear-photo">Remover</button>' : ""}
+              ${p.photo ? '<button class="iconbtn" data-act="crop-again">✂ Recortar</button><button class="iconbtn" data-act="clear-photo">Remover</button>' : ""}
             </div>
           </div>
           <div class="field"><label>Nome</label>
@@ -975,8 +1037,9 @@
         if (!f || !modal || modal.type !== "edit") return;
         const typed = document.getElementById("edit-name");
         if (typed) modal.player.name = typed.value;
-        const data = await resizeImage(f);
-        if (data) { modal.player.photo = data; renderModal(); }
+        const img = await loadImageData(f);
+        if (img) startCrop(img);
+        else toast("Não deu pra abrir a imagem");
       }
       const fileInput = document.getElementById("file-input");
       const cameraInput = document.getElementById("camera-input");
@@ -996,7 +1059,26 @@
         }
       });
 
-      document.addEventListener("click", (e) => {
+      let cropDrag = null;
+      document.addEventListener("pointerdown", (e) => {
+        if (!modal || !modal.crop) return;
+        const stage = e.target.closest ? e.target.closest("#crop-stage") : null;
+        if (!stage) return;
+        e.preventDefault();
+        cropDrag = { x: e.clientX, y: e.clientY, ox: modal.crop.ox, oy: modal.crop.oy, w: stage.clientWidth, h: stage.clientHeight };
+        try { stage.setPointerCapture(e.pointerId); } catch {}
+      });
+      document.addEventListener("pointermove", (e) => {
+        if (!cropDrag || !modal || !modal.crop) return;
+        e.preventDefault();
+        modal.crop.ox = cropDrag.ox + (e.clientX - cropDrag.x) / cropDrag.w;
+        modal.crop.oy = cropDrag.oy + (e.clientY - cropDrag.y) / cropDrag.h;
+        paintCrop();
+      }, { passive: false });
+      document.addEventListener("pointerup", () => { cropDrag = null; });
+      document.addEventListener("pointercancel", () => { cropDrag = null; });
+
+      document.addEventListener("click", async (e) => {
         const t = e.target.closest("[data-act]");
         if (!t) return;
         const act = t.getAttribute("data-act");
@@ -1013,7 +1095,30 @@
           case "edit-player": { const p = playerById(id); if (p) { modal = { type: "edit", player: JSON.parse(JSON.stringify(p)), isNew: false }; renderModal(); } break; }
           case "pick-photo": fileInput.click(); break;
           case "pick-camera": cameraInput.click(); break;
-          case "clear-photo": if (modal) { modal.player.photo = null; renderModal(); } break;
+          case "clear-photo": if (modal) { modal.player.photo = null; modal.crop = null; renderModal(); } break;
+          case "crop-again": {
+            if (!modal || !modal.player.photo) break;
+            const typed = document.getElementById("edit-name");
+            if (typed) modal.player.name = typed.value;
+            const img = await loadImageData(modal.player.photo);
+            if (img) startCrop(img);
+            break;
+          }
+          case "crop-cancel": if (modal) { modal.crop = null; renderModal(); } break;
+          case "crop-center": if (modal && modal.crop) { modal.crop.ox = 0; modal.crop.oy = 0; paintCrop(); } break;
+          case "crop-zoom": {
+            if (!modal || !modal.crop) break;
+            const dir = Number(t.getAttribute("data-dir") || 1);
+            modal.crop.scale = Math.max(1, Math.min(3, +(modal.crop.scale + dir * 0.15).toFixed(2)));
+            paintCrop(); break;
+          }
+          case "crop-apply": {
+            if (!modal || !modal.crop) break;
+            const img = await loadImageData(modal.crop.src);
+            if (!img) { toast("Não deu pra recortar"); break; }
+            modal.player.photo = cropCover(img, modal.crop);
+            modal.crop = null; renderModal(); break;
+          }
           case "save-player": {
             const input = document.getElementById("edit-name");
             if (input) modal.player.name = input.value;
