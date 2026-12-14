@@ -577,6 +577,7 @@
         else if (modal.type === "games") el.innerHTML = modalGames();
         else if (modal.type === "gameDetail") el.innerHTML = modalGameDetail();
         else if (modal.type === "leave") el.innerHTML = modalLeave();
+        else if (modal.type === "reset") el.innerHTML = modalReset();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
         const sheet = el.querySelector(".sheet");
         if (sheet && keep) sheet.scrollTop = keep;
@@ -625,6 +626,17 @@
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Ficar</button>
             <button class="btn btn-primary" data-act="confirm-leave">Sair</button>
+          </div>
+        </div></div>`;
+      }
+
+      function modalReset() {
+        return `<div class="sheet" style="max-width:380px"><div class="pad">
+          <h3>Reiniciar partida?</h3>
+          <div class="callout">O placar atual será zerado e as mãos desta partida serão arquivadas no histórico.</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
+            <button class="btn btn-primary" data-act="confirm-reset" style="background:var(--lose);color:#3a0d0d">Reiniciar</button>
           </div>
         </div></div>`;
       }
@@ -1132,14 +1144,13 @@
           }
           case "undo": undoHand(); break;
           case "undo-close": closeModal(); undoHand(); break;
-          case "reset-game": {
-            if (confirm("Reiniciar a partida? O placar atual será zerado.")) {
-              syncArchive(state.game);
-              state.game.participants.forEach((p) => { p.points = state.config.startingPoints; p.eliminated = false; });
-              state.game.hands = []; state.game.finished = false; state.game.winnerId = null; state.game.archiveId = null;
-              closeModal(); save(); render();
-            }
-            break;
+          case "reset-game": modal = { type: "reset" }; renderModal(); break;
+          case "confirm-reset": {
+            if (!state.game) break;
+            syncArchive(state.game);
+            state.game.participants.forEach((p) => { p.points = state.config.startingPoints; p.eliminated = false; });
+            state.game.hands = []; state.game.finished = false; state.game.winnerId = null; state.game.archiveId = null;
+            closeModal(); save(); render(); toast("Partida reiniciada"); break;
           }
           case "new-game-again": state.ui.screen = "newgame"; state._sel = null; state._gameReorder = false; render(); break;
 
