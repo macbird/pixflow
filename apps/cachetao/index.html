@@ -175,7 +175,7 @@
       .sheet .pad { padding: 16px; }
       .field { margin-bottom: 14px; }
       .field label { display: block; font-size: .78rem; color: var(--dim); margin-bottom: 6px; }
-      .field input[type=text] { width: 100%; background: var(--surface); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px; font-size: 1rem; outline: none; }
+      .field input[type=text], .field input[type=date] { width: 100%; background: var(--surface); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px; font-size: 1rem; outline: none; color-scheme: dark; }
       .photo-pick { display: flex; align-items: center; gap: 12px; }
       .photo-pick .prev { width: 96px; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #0d1f18; display: grid; place-items: center; border: 1px solid var(--line); flex: none; }
       .photo-pick .prev img { width: 100%; height: 100%; object-fit: cover; }
@@ -647,18 +647,20 @@
           const pl = playerById(p.playerId);
           const on = sel.has(p.playerId);
           const lastlife = p.points === 1;
-          const badge = on
+          const badge = lastlife
+            ? '<span class="badge l">obrigado</span><span class="check">✓</span>'
+            : on
             ? '<span class="badge w">joga</span><span class="check">✓</span>'
             : `<span class="badge m">corre −${state.config.runVal}</span>`;
-          return `<div class="card ${on ? "sel" : "muted"} ${lastlife ? "lastlife" : ""}" data-act="toggle-play" data-id="${p.playerId}">
-            <div class="photo">${lastlife ? '<span class="badge l" style="left:auto;right:6px;top:auto;bottom:6px">1 ponto</span>' : ""}${badge}${photoHtml(pl)}</div>
+          return `<div class="card ${on ? "sel" : "muted"} ${lastlife ? "lastlife" : ""}" ${lastlife ? "" : `data-act="toggle-play" data-id="${p.playerId}"`}>
+            <div class="photo">${badge}${photoHtml(pl)}</div>
             <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}">${p.points}</span></div>
           </div>`;
         }).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
           <h3>Quem vai jogar esta mão?</h3>
           <div class="grid">${cards}</div>
-          <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s).</div>
+          <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s). Com 1 ponto é obrigado a jogar e não pode ser desmarcado.</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
             <button class="btn btn-primary" data-act="to-winner" ${sel.size >= 1 ? "" : "disabled"}>Continuar</button>
@@ -818,25 +820,36 @@
       function fmtDate(ts) {
         if (!ts) return "";
         const d = new Date(ts);
-        return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        return d.toLocaleDateString("pt-BR") + " · " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      }
+      function dayKey(ts) {
+        if (!ts) return "";
+        const d = new Date(ts);
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       }
 
       function modalGames() {
         const games = state.games || [];
+        const day = modal.day || "";
+        const shown = day ? games.filter((gm) => dayKey(gm.startedAt || gm.endedAt) === day) : games;
         const currentId = state.game && state.game.archiveId;
-        const rows = games.map((gm) => {
+        const rows = shown.map((gm) => {
           const current = gm.id === currentId;
           const wname = gm.winnerId ? (gm.meta[gm.winnerId] ? gm.meta[gm.winnerId].name : "?") : null;
           const title = current && !gm.finished ? "Esta partida" : wname ? "🏆 " + esc(wname) : (gm.finished ? "Sem vencedor" : "Interrompida");
+          const when = fmtDate(gm.startedAt || gm.endedAt);
           return `<div class="grow" data-act="open-game-detail" data-id="${gm.id}">
-            <div class="gi"><b>${title}</b><span class="gsub">${gm.participants.length} jogadores · ${gm.hands.length} ${gm.hands.length === 1 ? "mão" : "mãos"}${current && !gm.finished ? " · em andamento" : ""}</span></div>
-            <span class="gdate">${fmtDate(gm.endedAt)}</span>
+            <div class="gi"><b>${title}</b><span class="gsub">${when}${when ? " · " : ""}${gm.participants.length} jogadores · ${gm.hands.length} ${gm.hands.length === 1 ? "mão" : "mãos"}${current && !gm.finished ? " · em andamento" : ""}</span></div>
           </div>`;
         }).join("");
         return `<div class="sheet" style="max-width:520px"><div class="pad">
           <h3>Histórico de partidas</h3>
-          ${games.length ? rows : '<div class="empty" style="padding:14px">Nenhuma partida registrada ainda. Cada mão jogada passa a aparecer aqui.</div>'}
-          <div class="actionbar" style="padding:0;background:none;margin-top:6px"><button class="btn btn-primary" data-act="close-modal">Fechar</button></div>
+          ${games.length ? `<div class="field"><label>Pesquisar por dia</label><input type="date" id="game-day" value="${esc(day)}" /></div>` : ""}
+          ${shown.length ? rows : `<div class="empty" style="padding:14px">${games.length ? "Nenhuma partida nesse dia." : "Nenhuma partida registrada ainda. Cada mão jogada passa a aparecer aqui."}</div>`}
+          <div class="actionbar" style="padding:0;background:none;margin-top:6px">
+            ${day ? '<button class="btn btn-ghost" data-act="clear-game-day" style="flex:1">Todos os dias</button>' : ""}
+            <button class="btn btn-primary" data-act="close-modal">Fechar</button>
+          </div>
         </div></div>`;
       }
 
@@ -945,6 +958,13 @@
       });
 
       /* ---------------- Events ---------------- */
+      document.addEventListener("change", (e) => {
+        if (e.target && e.target.id === "game-day" && modal && modal.type === "games") {
+          modal.day = e.target.value || "";
+          renderModal();
+        }
+      });
+
       document.addEventListener("click", (e) => {
         const t = e.target.closest("[data-act]");
         if (!t) return;
@@ -993,8 +1013,9 @@
           case "toggle-reorder": state._reorder = !state._reorder; render(); break;
           case "open-add-to-game": modal = { type: "addToGame" }; renderModal(); break;
           case "open-history": modal = { type: "history" }; renderModal(); break;
-          case "open-games": modal = { type: "games" }; renderModal(); break;
-          case "open-game-detail": modal = { type: "gameDetail", id }; renderModal(); break;
+          case "open-games": modal = { type: "games", day: modal && modal.day ? modal.day : "" }; renderModal(); break;
+          case "clear-game-day": if (modal) { modal.day = ""; renderModal(); } break;
+          case "open-game-detail": modal = { type: "gameDetail", id, day: modal && modal.day ? modal.day : "" }; renderModal(); break;
           case "edit-points": {
             const p = state.game && state.game.participants.find((x) => x.playerId === id);
             if (p) { modal = { type: "editPoints", id, points: p.points }; renderModal(); }
@@ -1078,7 +1099,11 @@
             draft = { selected: new Set(participantsAlive().filter((p) => p.points === 1).map((p) => p.playerId)), winnerId: null };
             modal = { type: "handSelect" }; renderModal(); break;
           }
-          case "toggle-play": { draft.selected.has(id) ? draft.selected.delete(id) : draft.selected.add(id); buzz(6); renderModal(); break; }
+          case "toggle-play": {
+            const part = state.game && state.game.participants.find((p) => p.playerId === id);
+            if (part && part.points === 1) { draft.selected.add(id); toast("Com 1 ponto é obrigado a jogar"); break; }
+            draft.selected.has(id) ? draft.selected.delete(id) : draft.selected.add(id); buzz(6); renderModal(); break;
+          }
           case "to-winner": {
             if (draft.selected.size === 1) { applyHand([...draft.selected], [...draft.selected][0]); modal = { type: "resumo" }; renderModal(); render(); break; }
             modal = { type: "handWinner" }; renderModal(); break;
