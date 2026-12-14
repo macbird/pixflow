@@ -414,7 +414,7 @@
       function startGame(selectedIds) {
         syncArchive(state.game);
         state.game = {
-          participants: selectedIds.map((id) => ({ playerId: id, points: state.config.startingPoints, eliminated: false })),
+          participants: selectedIds.map((id) => ({ playerId: id, points: state.config.startingPoints, eliminated: false, joinedAt: 0 })),
           hands: [],
           finished: false,
           winnerId: null,
@@ -449,9 +449,19 @@
         const g = state.game;
         if (!g || !g.hands.length) return;
         const last = g.hands.pop();
+        const start = state.config.startingPoints;
+        const run = state.config.runVal;
         g.participants.forEach((p) => {
           const s = last.snapshot[p.playerId];
-          if (s) { p.points = s.points; p.eliminated = s.eliminated; }
+          if (s) {
+            p.points = s.points;
+            p.eliminated = s.eliminated;
+          } else {
+            // Quem entrou no meio sem snapshot: histórico fake (correu as mãos restantes).
+            const pts = Math.max(0, start - g.hands.length * run);
+            p.points = pts;
+            p.eliminated = pts <= 0;
+          }
         });
         g.finished = false; g.winnerId = null;
         syncArchive(g);
@@ -883,8 +893,19 @@
         if (!g || g.finished) return false;
         if (g.participants.length >= GAME_MAX) return false;
         if (g.participants.some((p) => p.playerId === id)) return false;
+        const start = state.config.startingPoints;
+        const run = state.config.runVal;
         const pts = entryPoints();
-        g.participants.push({ playerId: id, points: pts, eliminated: pts <= 0 });
+        // Histórico fake nas mãos já jogadas: como se tivesse corrido todas.
+        g.hands.forEach((hand, i) => {
+          const before = Math.max(0, start - i * run);
+          const after = Math.max(0, start - (i + 1) * run);
+          if (!hand.snapshot) hand.snapshot = {};
+          if (!hand.after) hand.after = {};
+          hand.snapshot[id] = { points: before, eliminated: before <= 0 };
+          hand.after[id] = after;
+        });
+        g.participants.push({ playerId: id, points: pts, eliminated: pts <= 0, joinedAt: g.hands.length });
         syncArchive(g);
         return true;
       }
@@ -1306,7 +1327,7 @@
           case "confirm-reset": {
             if (!state.game) break;
             syncArchive(state.game);
-            state.game.participants.forEach((p) => { p.points = state.config.startingPoints; p.eliminated = false; });
+            state.game.participants.forEach((p) => { p.points = state.config.startingPoints; p.eliminated = false; p.joinedAt = 0; });
             state.game.hands = []; state.game.finished = false; state.game.winnerId = null; state.game.archiveId = null;
             closeModal(); save(); render(); toast("Partida reiniciada"); break;
           }
