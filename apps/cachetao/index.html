@@ -923,6 +923,7 @@
         else if (modal.type === "ranking") el.innerHTML = modalRanking();
         else if (modal.type === "leave") el.innerHTML = modalLeave();
         else if (modal.type === "reset") el.innerHTML = modalReset();
+        else if (modal.type === "newGameAsk") el.innerHTML = modalNewGameAsk();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
         const sheet = el.querySelector(".sheet");
         if (sheet && keep) sheet.scrollTop = keep;
@@ -1002,6 +1003,41 @@
             <button class="btn btn-primary" data-act="confirm-reset" style="background:var(--lose);color:#3a0d0d">Reiniciar</button>
           </div>
         </div></div>`;
+      }
+
+      function modalNewGameAsk() {
+        const ids = lastTableIds();
+        const names = ids.map((id) => (playerById(id) || {}).name).filter(Boolean);
+        const list = names.length ? names.join(", ") : "";
+        return `<div class="sheet" style="max-width:400px"><div class="pad">
+          <h3>Nova partida</h3>
+          <div class="callout">Última mesa (${ids.length}): ${esc(list)}. Quer repetir ou escolher de novo?</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px;flex-direction:column;gap:8px">
+            <button class="btn btn-primary" data-act="same-table" style="flex:1">↻ Mesma mesa</button>
+            <button class="btn btn-ghost" data-act="confirm-newgame" style="flex:1">Escolher jogadores</button>
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
+          </div>
+        </div></div>`;
+      }
+
+      function goNewGameSelect() {
+        state._sel = null;
+        state._newgameFilter = "";
+        state._reorder = false;
+        state._gameReorder = false;
+        state._boardOnly = false;
+        state.ui.screen = "newgame";
+        closeModal();
+        render();
+      }
+      function askOrGoNewGame() {
+        if (namedRoster().length < 2) { toast("Cadastre ao menos 2 jogadores"); return; }
+        if (lastTableIds().length >= 2) {
+          modal = { type: "newGameAsk" };
+          renderModal();
+          return;
+        }
+        goNewGameSelect();
       }
 
       function modalOptions() {
@@ -1594,7 +1630,8 @@
             if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
             state._gameReorder = false; state._reorder = false; state.ui.screen = "home"; render(); break;
           }
-          case "to-newgame": state._sel = null; state._newgameFilter = ""; state._reorder = false; state._gameReorder = false; state.ui.screen = "newgame"; render(); break;
+          case "to-newgame": askOrGoNewGame(); break;
+          case "confirm-newgame": goNewGameSelect(); break;
           case "to-roster": {
             if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
             state._gameReorder = false; state.ui.screen = "roster"; render(); break;
