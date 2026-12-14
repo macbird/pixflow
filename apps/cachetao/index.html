@@ -225,6 +225,29 @@
       .hcard .tx { min-width: 0; }
       .hcard .tx b { display: block; font-size: 1.05rem; }
       .hcard .tx span { display: block; margin-top: 3px; color: var(--dim); font-size: .78rem; line-height: 1.35; }
+
+      .filter-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+      .filter-bar input {
+        flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line); color: var(--text);
+        border-radius: 10px; padding: 11px 12px; font-size: 1rem; outline: none;
+      }
+      .filter-bar input::placeholder { color: var(--mute); }
+      .filter-bar .clear {
+        appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--dim);
+        width: 38px; height: 38px; border-radius: 10px; font-size: 1.1rem; cursor: pointer; flex: none;
+      }
+      .rank-row { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+      .rank-row .pos { width: 28px; text-align: center; font-weight: 800; color: var(--gold); flex: none; font-variant-numeric: tabular-nums; }
+      .rank-row.top1 .pos { color: var(--gold); font-size: 1.05rem; }
+      .rank-row.top2 .pos { color: #c8d0d8; }
+      .rank-row.top3 .pos { color: #d4a574; }
+      .rank-row .thumb { width: 56px; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; flex: none; background: #0d1f18; }
+      .rank-row .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .rank-row .info { flex: 1; min-width: 0; }
+      .rank-row .info b { display: block; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .rank-row .info span { display: block; margin-top: 2px; font-size: .74rem; color: var(--dim); }
+      .rank-row .wins { flex: none; text-align: right; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1.15; }
+      .rank-row .wins small { display: block; font-size: .68rem; font-weight: 600; color: var(--mute); }
     </style>
   </head>
   <body>
@@ -380,10 +403,39 @@
 
       /* ---------------- Game helpers ---------------- */
       const namedRoster = () => state.roster.filter((p) => p.name.trim());
+      const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      function matchesNameFilter(name, q) {
+        const query = (q || "").trim();
+        if (!query) return true;
+        return fold(name).includes(fold(query));
+      }
       function participantsAlive() {
         return state.game ? state.game.participants.filter((p) => !p.eliminated) : [];
       }
       function playerById(id) { return state.roster.find((p) => p.id === id); }
+
+      function computeRanking() {
+        const map = new Map();
+        const ensure = (id, name) => {
+          if (!map.has(id)) map.set(id, { id, name: name || "?", wins: 0, games: 0 });
+          const row = map.get(id);
+          if (name && name !== "?" && (row.name === "?" || !row.name)) row.name = name;
+          return row;
+        };
+        namedRoster().forEach((p) => ensure(p.id, p.name));
+        (state.games || []).forEach((gm) => {
+          if (!gm.finished) return;
+          (gm.participants || []).forEach((p) => {
+            const meta = gm.meta && gm.meta[p.playerId];
+            const pl = playerById(p.playerId);
+            const name = (pl && pl.name) || (meta && meta.name) || "?";
+            const row = ensure(p.playerId, name);
+            row.games += 1;
+            if (gm.winnerId && gm.winnerId === p.playerId) row.wins += 1;
+          });
+        });
+        return [...map.values()].sort((a, b) => b.wins - a.wins || b.games - a.games || fold(a.name).localeCompare(fold(b.name), "pt"));
+      }
 
       function syncArchive(g) {
         if (!g) return;
@@ -486,6 +538,10 @@
         const prev = document.querySelector("#app .scroll");
         const keep = prev ? prev.scrollTop : 0;
         const focusId = state._focusId || null;
+        const filterEl = document.getElementById("roster-filter");
+        const filterSel = filterEl && document.activeElement === filterEl
+          ? { start: filterEl.selectionStart, end: filterEl.selectionEnd }
+          : null;
         const s = state.ui.screen;
         if (s === "home") renderHome();
         else if (s === "roster") renderRoster();
@@ -495,7 +551,13 @@
         if (modal) renderModal();
         const sc = document.querySelector("#app .scroll");
         if (!sc) return;
-        if (focusId) {
+        if (filterSel) {
+          const el = document.getElementById("roster-filter");
+          if (el) {
+            el.focus();
+            try { el.setSelectionRange(filterSel.start, filterSel.end); } catch {}
+          }
+        } else if (focusId) {
           const el = sc.querySelector('[data-id="' + (window.CSS && CSS.escape ? CSS.escape(focusId) : focusId) + '"]');
           if (el) el.scrollIntoView({ block: "center" });
         } else if (keep) sc.scrollTop = keep;
@@ -519,6 +581,7 @@
               <button class="hcard primary" data-act="to-newgame" ${ready ? "" : "disabled"} style="${ready ? "" : "opacity:.5"}"><span class="ic">♠</span><span class="tx"><b>Nova partida</b><span>${ready ? "Escolher quem entra na mesa" : "Cadastre ao menos 2 jogadores"}</span></span></button>
               <button class="hcard" data-act="home-add-player"><span class="ic">＋</span><span class="tx"><b>Adicionar jogador</b><span>Foto e nome no elenco</span></span></button>
               <button class="hcard" data-act="open-games"><span class="ic">📋</span><span class="tx"><b>Histórico</b><span>${games ? games + (games === 1 ? " partida" : " partidas") + " registradas" : "Partidas e mãos anteriores"}</span></span></button>
+              <button class="hcard" data-act="open-ranking"><span class="ic">🏆</span><span class="tx"><b>Ranking</b><span>Vitórias nas partidas finalizadas</span></span></button>
               <button class="hcard" data-act="to-roster"><span class="ic">👥</span><span class="tx"><b>Elenco</b><span>Editar, reordenar e gerenciar jogadores</span></span></button>
             </div>
           </div>`;
@@ -527,8 +590,13 @@
       function renderRoster() {
         const ready = namedRoster().length >= 2;
         const reorder = !!state._reorder && state.roster.length >= 2;
+        const q = state._rosterFilter || "";
+        const list = reorder
+          ? state.roster
+          : state.roster.filter((p) => matchesNameFilter(p.name, q));
         const last = state.roster.length - 1;
-        const cards = state.roster.map((p, i) => {
+        const cards = list.map((p) => {
+          const i = state.roster.findIndex((x) => x.id === p.id);
           if (reorder) {
             return `<div class="card reordering" data-id="${p.id}">
               <div class="photo"><span class="badge ord">#${i + 1}</span>${photoHtml(p)}</div>
@@ -546,12 +614,24 @@
         }).join("");
         const addCard = !reorder
           ? `<div class="add" data-act="add-player"><div class="pl">+</div><small>foto + nome</small></div>` : "";
-        const headRight = `<span class="hint">${state.roster.length} no elenco</span>${state.roster.length >= 2 ? `<button class="linkbtn" data-act="toggle-reorder">${reorder ? "✓ Concluir" : "⇅ Reordenar"}</button>` : ""}`;
+        const shownHint = q.trim() && !reorder
+          ? `${list.length} de ${state.roster.length}`
+          : `${state.roster.length} no elenco`;
+        const headRight = `<span class="hint">${shownHint}</span>${state.roster.length >= 2 ? `<button class="linkbtn" data-act="toggle-reorder">${reorder ? "✓ Concluir" : "⇅ Reordenar"}</button>` : ""}`;
+        const filterBar = !reorder && state.roster.length
+          ? `<div class="filter-bar">
+              <input id="roster-filter" type="search" enterkeyhint="search" autocomplete="off" placeholder="Filtrar por nome…" value="${esc(q)}" />
+              ${q ? `<button class="clear" data-act="clear-roster-filter" title="Limpar" aria-label="Limpar filtro">×</button>` : ""}
+            </div>`
+          : "";
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="menu">⋯</button>`, sub: "Elenco" })}
           <div class="scroll">
             <div class="section-h"><h2>Jogadores</h2><span style="display:flex;align-items:center;gap:8px">${headRight}</span></div>
-            ${state.roster.length ? `<div class="grid">${cards}${addCard}</div>` : `<div class="empty">Cadastre os jogadores (foto + nome).<br>Fica salvo pra todas as partidas.</div><div class="grid">${addCard}</div>`}
+            ${filterBar}
+            ${state.roster.length
+              ? (list.length || !q.trim() ? `<div class="grid">${cards}${addCard}</div>` : `<div class="empty">Nenhum jogador com “${esc(q.trim())}”.</div><div class="grid">${addCard}</div>`)
+              : `<div class="empty">Cadastre os jogadores (foto + nome).<br>Fica salvo pra todas as partidas.</div><div class="grid">${addCard}</div>`}
             <div class="callout">${reorder ? "Use ◀ ▶ para mudar a ordem. A ordem fica salva para os próximos jogos." : "O elenco não tem limite. Na partida, a mesa aceita no máximo " + GAME_MAX + "."}</div>
           </div>
           <div class="actionbar">
@@ -673,6 +753,7 @@
         else if (modal.type === "history") el.innerHTML = modalHistory();
         else if (modal.type === "games") el.innerHTML = modalGames();
         else if (modal.type === "gameDetail") el.innerHTML = modalGameDetail();
+        else if (modal.type === "ranking") el.innerHTML = modalRanking();
         else if (modal.type === "leave") el.innerHTML = modalLeave();
         else if (modal.type === "reset") el.innerHTML = modalReset();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
@@ -1022,6 +1103,34 @@
         </div></div>`;
       }
 
+      function modalRanking() {
+        const rows = computeRanking();
+        const finished = (state.games || []).filter((g) => g.finished).length;
+        const body = rows.length
+          ? rows.map((r, i) => {
+              const pl = playerById(r.id) || { id: r.id, name: r.name, photo: null };
+              const rate = r.games ? Math.round((100 * r.wins) / r.games) : 0;
+              const top = i === 0 && r.wins > 0 ? "top1" : i === 1 && r.wins > 0 ? "top2" : i === 2 && r.wins > 0 ? "top3" : "";
+              const medal = i === 0 && r.wins > 0 ? "🥇" : i === 1 && r.wins > 0 ? "🥈" : i === 2 && r.wins > 0 ? "🥉" : String(i + 1);
+              return `<div class="rank-row ${top}">
+                <span class="pos">${medal}</span>
+                <div class="thumb">${photoHtml(pl)}</div>
+                <div class="info"><b>${esc(r.name)}</b><span>${r.games} ${r.games === 1 ? "partida" : "partidas"}${r.games ? " · " + rate + "% vitórias" : ""}</span></div>
+                <div class="wins">${r.wins}<small>${r.wins === 1 ? "vitória" : "vitórias"}</small></div>
+              </div>`;
+            }).join("")
+          : `<div class="empty" style="padding:14px">Cadastre jogadores para ver o ranking.</div>`;
+        return `<div class="sheet" style="max-width:520px"><div class="pad">
+          <h3>Ranking</h3>
+          <div class="section-h" style="margin:2px 2px 10px"><h2 style="font-size:.85rem">Por vitórias</h2><span class="hint">${finished} ${finished === 1 ? "partida finalizada" : "partidas finalizadas"}</span></div>
+          ${body}
+          <div class="callout n" style="margin-top:4px">Conta só partidas com campeão. Empate: quem jogou mais sobe.</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:12px">
+            <button class="btn btn-primary" data-act="close-modal" style="flex:1">Fechar</button>
+          </div>
+        </div></div>`;
+      }
+
       function modalMenu() {
         const inGame = !!state.game;
         const activeGame = state.game && !state.game.finished;
@@ -1031,6 +1140,7 @@
           <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
             ${hasHands ? '<button class="btn btn-ghost" data-act="open-history" style="flex:1;justify-content:flex-start">🕑 Histórico de mãos</button>' : ""}
             <button class="btn btn-ghost" data-act="open-games" style="flex:1;justify-content:flex-start">📋 Histórico de partidas</button>
+            <button class="btn btn-ghost" data-act="open-ranking" style="flex:1;justify-content:flex-start">🏆 Ranking</button>
             ${activeGame && state.game.participants.length < GAME_MAX ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
             <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
             <div class="row-opts" style="width:100%"><span class="lab">Cards em 3 colunas</span>
@@ -1119,6 +1229,12 @@
         if (e.target && e.target.id === "game-day" && modal && modal.type === "games") {
           modal.day = e.target.value || "";
           renderModal();
+        }
+      });
+      document.addEventListener("input", (e) => {
+        if (e.target && e.target.id === "roster-filter" && state.ui.screen === "roster") {
+          state._rosterFilter = e.target.value;
+          render();
         }
       });
 
@@ -1214,6 +1330,8 @@
           case "open-add-to-game": modal = { type: "addToGame" }; renderModal(); break;
           case "open-history": modal = { type: "history" }; renderModal(); break;
           case "open-games": modal = { type: "games", day: modal && modal.day ? modal.day : "" }; renderModal(); break;
+          case "open-ranking": modal = { type: "ranking" }; renderModal(); break;
+          case "clear-roster-filter": state._rosterFilter = ""; render(); break;
           case "clear-game-day": if (modal) { modal.day = ""; renderModal(); } break;
           case "open-game-detail": modal = { type: "gameDetail", id, day: modal && modal.day ? modal.day : "" }; renderModal(); break;
           case "ep-step": {
