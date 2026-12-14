@@ -898,7 +898,7 @@
                  ${g.finished || g.participants.length >= GAME_MAX ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
                  ${g.finished || g.participants.length < 2 ? "" : `<button class="btn btn-ghost" data-act="toggle-game-reorder" title="Reordenar">⇅</button>`}
                  ${g.finished
-                   ? `<button class="btn btn-ghost" data-act="same-table" title="Mesma mesa">↻</button><button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
+                   ? `<button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
                    : `<button class="btn btn-primary" data-act="new-hand">+ Nova mão</button>`}`}
           </div>`;
       }
@@ -1010,8 +1010,8 @@
         const names = ids.map((id) => (playerById(id) || {}).name).filter(Boolean);
         const list = names.length ? names.join(", ") : "";
         return `<div class="sheet" style="max-width:400px"><div class="pad">
-          <h3>Nova partida</h3>
-          <div class="callout">Última mesa (${ids.length}): ${esc(list)}. Quer repetir ou escolher de novo?</div>
+          <h3>Novo jogo</h3>
+          <div class="callout">Repetir a mesma mesa (${ids.length}): ${esc(list)} — ou escolher outros jogadores?</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px;flex-direction:column;gap:8px">
             <button class="btn btn-primary" data-act="same-table" style="flex:1">↻ Mesma mesa</button>
             <button class="btn btn-ghost" data-act="confirm-newgame" style="flex:1">Escolher jogadores</button>
@@ -1030,8 +1030,7 @@
         closeModal();
         render();
       }
-      function askOrGoNewGame() {
-        if (namedRoster().length < 2) { toast("Cadastre ao menos 2 jogadores"); return; }
+      function askNewGameAfterMatch() {
         if (lastTableIds().length >= 2) {
           modal = { type: "newGameAsk" };
           renderModal();
@@ -1630,7 +1629,7 @@
             if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
             state._gameReorder = false; state._reorder = false; state.ui.screen = "home"; render(); break;
           }
-          case "to-newgame": askOrGoNewGame(); break;
+          case "to-newgame": goNewGameSelect(); break;
           case "confirm-newgame": goNewGameSelect(); break;
           case "to-roster": {
             if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
@@ -1699,7 +1698,7 @@
             state.game.hands = []; state.game.finished = false; state.game.winnerId = null; state.game.archiveId = null;
             closeModal(); save(); render(); toast("Partida reiniciada"); break;
           }
-          case "new-game-again": state._boardOnly = false; state.ui.screen = "newgame"; state._sel = null; state._gameReorder = false; render(); break;
+          case "new-game-again": askNewGameAfterMatch(); break;
 
           /* backup */
           case "export": exportBackup(); break;
