@@ -206,7 +206,8 @@
   </head>
   <body>
     <div id="app"></div>
-    <input id="file-input" type="file" accept="image/*" capture="environment" style="display:none" />
+    <input id="file-input" type="file" accept="image/*" style="display:none" />
+    <input id="camera-input" type="file" accept="image/*" capture="environment" style="display:none" />
     <input id="import-input" type="file" accept="application/json,.json" style="display:none" />
 
     <script>
@@ -604,8 +605,9 @@
           <div class="field"><label>Foto</label>
             <div class="photo-pick">
               <div class="prev">${photoHtml(p)}</div>
-              <button class="iconbtn" data-act="pick-photo">📷 Câmera / galeria</button>
-              ${p.photo ? '<button class="iconbtn" data-act="clear-photo">Remover foto</button>' : ""}
+              <button class="iconbtn" data-act="pick-camera">📷 Câmera</button>
+              <button class="iconbtn" data-act="pick-photo">🖼 Galeria</button>
+              ${p.photo ? '<button class="iconbtn" data-act="clear-photo">Remover</button>' : ""}
             </div>
           </div>
           <div class="field"><label>Nome</label>
@@ -967,16 +969,19 @@
       }
 
       /* ---------------- Photo input wiring ---------------- */
-      const fileInput = document.getElementById("file-input");
-      fileInput.addEventListener("change", async () => {
-        const f = fileInput.files && fileInput.files[0];
-        fileInput.value = "";
+      async function applyPickedPhoto(input) {
+        const f = input.files && input.files[0];
+        input.value = "";
         if (!f || !modal || modal.type !== "edit") return;
         const typed = document.getElementById("edit-name");
         if (typed) modal.player.name = typed.value;
         const data = await resizeImage(f);
         if (data) { modal.player.photo = data; renderModal(); }
-      });
+      }
+      const fileInput = document.getElementById("file-input");
+      const cameraInput = document.getElementById("camera-input");
+      fileInput.addEventListener("change", () => applyPickedPhoto(fileInput));
+      cameraInput.addEventListener("change", () => applyPickedPhoto(cameraInput));
       const importInput = document.getElementById("import-input");
       importInput.addEventListener("change", () => {
         const f = importInput.files && importInput.files[0]; importInput.value = "";
@@ -1007,6 +1012,7 @@
           case "add-player": { const p = { id: uid(), name: "", photo: null }; modal = { type: "edit", player: p, isNew: true }; renderModal(); break; }
           case "edit-player": { const p = playerById(id); if (p) { modal = { type: "edit", player: JSON.parse(JSON.stringify(p)), isNew: false }; renderModal(); } break; }
           case "pick-photo": fileInput.click(); break;
+          case "pick-camera": cameraInput.click(); break;
           case "clear-photo": if (modal) { modal.player.photo = null; renderModal(); } break;
           case "save-player": {
             const input = document.getElementById("edit-name");
