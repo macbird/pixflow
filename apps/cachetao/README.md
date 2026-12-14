@@ -40,6 +40,10 @@ App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um únic
 - As **fotos** são redimensionadas/recortadas em 16:9 antes de salvar, pra ficar leve.
 - **Backup:** menu **⋯ → Exportar/Importar** gera/restaura um arquivo `.json` com elenco e partida (rede de segurança caso limpe os dados do navegador ou troque de aparelho).
 
+## APK Android
+
+Há um wrapper Capacitor em [`../cachetao-apk`](../cachetao-apk) para gerar um **APK debug** instalável no celular (app offline, sem depender do link do Grok Build).
+
 ## Rodar localmente (opcional, para testar no desktop)
 
 ```bash
