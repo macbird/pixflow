@@ -249,23 +249,45 @@
       .rank-row .wins { flex: none; text-align: right; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1.15; }
       .rank-row .wins small { display: block; font-size: .68rem; font-weight: 600; color: var(--mute); }
 
-      body.board-only .topbar .brand small { display: none; }
-      body.board-only .actionbar { display: none; }
-      body.board-only .scroll { padding: 8px 16px 20px; }
-      body.board-only .section-h .linkbtn { display: none; }
-      body.board-only .grid { gap: 14px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-      body.board-only.cols3 .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-      body.board-only .card .foot .nm { font-size: 1.05rem; }
-      body.board-only .card .foot .pt { font-size: 1.55rem; }
-      body.board-only .card .foot { padding: 10px 12px; }
-      body.board-only .winner-banner .t { font-size: 1.55rem; }
-      .board-exit {
-        appearance: none; border: 1px solid rgba(242,193,78,.45); background: rgba(6,24,18,.88); color: var(--gold);
-        font-weight: 700; font-size: .85rem; padding: 10px 14px; border-radius: 999px; cursor: pointer;
-        position: fixed; right: 14px; bottom: calc(var(--sb) + 14px); z-index: 40;
-        box-shadow: 0 10px 28px rgba(0,0,0,.35);
+      body.board-only #app { height: 100%; }
+      body.board-only .board-stage {
+        flex: 1; min-height: 0; width: 100%;
+        display: grid;
+        gap: clamp(8px, 1.6vw, 16px);
+        padding: calc(var(--st) + 10px) 12px calc(var(--sb) + 10px);
+        align-content: stretch;
+        box-sizing: border-box;
       }
-      .board-exit:active { transform: scale(.97); }
+      body.board-only .board-stage .card {
+        cursor: default; min-height: 0; height: 100%;
+        display: flex; flex-direction: column;
+        border-width: 2px;
+      }
+      body.board-only .board-stage .card .photo {
+        flex: 1 1 auto; min-height: 0; aspect-ratio: auto; width: 100%;
+      }
+      body.board-only .board-stage .card .photo .ini { font-size: clamp(1.6rem, 5vw, 3.2rem); }
+      body.board-only .board-stage .card .foot {
+        flex: none; padding: clamp(8px, 1.8vw, 16px) clamp(10px, 2vw, 18px);
+        gap: 10px;
+      }
+      body.board-only .board-stage .card .foot .nm {
+        font-size: clamp(.95rem, 2.6vw, 1.45rem); font-weight: 700;
+      }
+      body.board-only .board-stage .card .foot .pt {
+        font-size: clamp(1.6rem, 5.5vw, 3rem); font-weight: 900; letter-spacing: -.02em;
+      }
+      body.board-only .board-stage .card.out { opacity: .42; }
+      body.board-only .board-hint {
+        position: fixed; left: 50%; bottom: calc(var(--sb) + 10px); transform: translateX(-50%);
+        font-size: .72rem; color: rgba(169,198,183,.55); pointer-events: none; z-index: 30;
+        opacity: 0; animation: boardHint 4.2s ease forwards;
+      }
+      @keyframes boardHint {
+        0%, 12% { opacity: 0; }
+        20%, 70% { opacity: 1; }
+        100% { opacity: 0; }
+      }
     </style>
   </head>
   <body>
@@ -785,13 +807,37 @@
         if (list) list.innerHTML = scoreRowsHtml();
       }
 
+      function boardCols(n) {
+        if (n <= 1) return 1;
+        if (n === 2) return 2;
+        if (n <= 4) return 2;
+        if (n <= 9) return 3;
+        return 4;
+      }
+
       function renderScore() {
         const g = state.game;
         if (!g) { state.ui.screen = "roster"; state._boardOnly = false; return renderRoster(); }
         const boardOnly = !!state._boardOnly;
-        const reorder = !boardOnly && !!state._gameReorder && g.participants.length >= 2 && !g.finished;
+        if (boardOnly) {
+          const n = g.participants.length;
+          const cols = boardCols(n);
+          const cards = g.participants.map((p) => {
+            const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
+            const lastlife = !p.eliminated && p.points === 1;
+            return `<div class="card ${p.eliminated ? "out" : lastlife ? "lastlife" : ""}">
+              <div class="photo">${photoHtml(pl)}</div>
+              <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
+            </div>`;
+          }).join("");
+          app.innerHTML = `
+            <div class="board-stage" data-act="board-tap" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${Math.ceil(n / cols)},minmax(0,1fr))">${cards}</div>
+            <div class="board-hint">Toque duas vezes para sair</div>`;
+          return;
+        }
+        const reorder = !!state._gameReorder && g.participants.length >= 2 && !g.finished;
         const top = Math.max(0, ...participantsAlive().map((p) => p.points));
-        const editable = !boardOnly && !g.finished;
+        const editable = !g.finished;
         const cards = g.participants.map((p) => {
           const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
           const lastlife = !p.eliminated && p.points === 1;
@@ -809,23 +855,18 @@
         const winnerPart = g.finished ? g.participants.find((p) => p.playerId === g.winnerId) : null;
         const winner = winnerPart ? playerById(winnerPart.playerId) : null;
         const winnerPts = winnerPart ? winnerPart.points : 0;
-        const topRight = boardOnly
-          ? `<button class="iconbtn" data-act="exit-board-only" title="Sair do placar grande">✕</button>`
-          : `<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>`;
         app.innerHTML = `
-          ${topbar({ right: topRight, sub: boardOnly ? "Placar" : (reorder ? "Reordenar" : "Mão " + g.hands.length) })}
+          ${topbar({ right: `<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>`, sub: reorder ? "Reordenar" : "Mão " + g.hands.length })}
           <div class="scroll">
             ${winner ? `<div class="winner-banner"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
             ${reorder
               ? `<div class="section-h"><h2>Ordem da mesa</h2><span class="hint">arraste pela alça ⠿</span></div>
                  <div id="reorder-list" class="reorder-list">${scoreRowsHtml()}</div>
                  <div class="callout">Arraste os jogadores para definir a ordem da mesa. Fica salva na partida.</div>`
-              : `<div class="section-h"><h2>Placar</h2>${boardOnly ? `<span class="hint">Mão ${g.hands.length}</span>` : `<span style="display:flex;gap:6px;flex:none"><button class="linkbtn" data-act="open-games">Partidas</button>${g.hands.length ? `<button class="linkbtn" data-act="open-history">Mãos</button>` : ""}</span>`}</div>
+              : `<div class="section-h"><h2>Placar</h2><span style="display:flex;gap:6px;flex:none"><button class="linkbtn" data-act="open-games">Partidas</button>${g.hands.length ? `<button class="linkbtn" data-act="open-history">Mãos</button>` : ""}</span></div>
                  <div class="grid">${cards}</div>`}
           </div>
-          ${boardOnly
-            ? `<button class="board-exit" data-act="exit-board-only">Sair do placar grande</button>`
-            : `<div class="actionbar">
+          <div class="actionbar">
             ${reorder
               ? `<button class="btn btn-primary" data-act="toggle-game-reorder">✓ Concluir</button>`
               : `<button class="btn btn-ghost" data-act="to-home" title="Início">⌂</button>
@@ -835,7 +876,7 @@
                  ${g.finished
                    ? `<button class="btn btn-ghost" data-act="same-table" title="Mesma mesa">↻</button><button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
                    : `<button class="btn btn-primary" data-act="new-hand">+ Nova mão</button>`}`}
-          </div>`}`;
+          </div>`;
       }
 
       /* ---------------- Modals ---------------- */
@@ -1330,6 +1371,26 @@
       });
 
       /* ---------------- Events ---------------- */
+      let boardTapAt = 0;
+      function exitBoardOnly() {
+        if (!state._boardOnly) return;
+        state._boardOnly = false;
+        render();
+      }
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && state._boardOnly) { e.preventDefault(); exitBoardOnly(); }
+      });
+      document.addEventListener("pointerup", (e) => {
+        if (!state._boardOnly || modal) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const now = Date.now();
+        if (now - boardTapAt < 420) {
+          boardTapAt = 0;
+          exitBoardOnly();
+          return;
+        }
+        boardTapAt = now;
+      });
       document.addEventListener("change", (e) => {
         if (e.target && e.target.id === "game-day" && modal && modal.type === "games") {
           modal.day = e.target.value || "";
@@ -1375,8 +1436,18 @@
 
         switch (act) {
           case "fullscreen": toggleFullscreen(); if (modal && modal.type === "menu") closeModal(); break;
-          case "board-only": closeModal(); state._boardOnly = true; state._gameReorder = false; if (state.game) state.ui.screen = "score"; render(); break;
+          case "board-only": {
+            closeModal();
+            state._boardOnly = true;
+            state._gameReorder = false;
+            boardTapAt = 0;
+            if (state.game) state.ui.screen = "score";
+            render();
+            try { if (!document.fullscreenElement) toggleFullscreen(); } catch {}
+            break;
+          }
           case "exit-board-only": state._boardOnly = false; render(); break;
+          case "board-tap": break;
           case "same-table": closeModal(); replayLastTable(); break;
           case "menu": modal = { type: "menu" }; renderModal(); break;
           case "close-modal": closeModal(); render(); break;
