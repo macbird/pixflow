@@ -538,9 +538,11 @@
         const prev = document.querySelector("#app .scroll");
         const keep = prev ? prev.scrollTop : 0;
         const focusId = state._focusId || null;
-        const filterEl = document.getElementById("roster-filter");
-        const filterSel = filterEl && document.activeElement === filterEl
-          ? { start: filterEl.selectionStart, end: filterEl.selectionEnd }
+        const filterEl = document.activeElement && (document.activeElement.id === "roster-filter" || document.activeElement.id === "newgame-filter")
+          ? document.activeElement
+          : null;
+        const filterSel = filterEl
+          ? { id: filterEl.id, start: filterEl.selectionStart, end: filterEl.selectionEnd }
           : null;
         const s = state.ui.screen;
         if (s === "home") renderHome();
@@ -552,7 +554,7 @@
         const sc = document.querySelector("#app .scroll");
         if (!sc) return;
         if (filterSel) {
-          const el = document.getElementById("roster-filter");
+          const el = document.getElementById(filterSel.id);
           if (el) {
             el.focus();
             try { el.setSelectionRange(filterSel.start, filterSel.end); } catch {}
@@ -644,7 +646,10 @@
       function renderNewGame() {
         if (!state._sel) state._sel = new Set(namedRoster().slice(0, GAME_MAX).map((p) => p.id));
         const sel = state._sel;
-        const cards = namedRoster().map((p) => {
+        const all = namedRoster();
+        const q = state._newgameFilter || "";
+        const list = all.filter((p) => matchesNameFilter(p.name, q));
+        const cards = list.map((p) => {
           const on = sel.has(p.id);
           return `<div class="card ${on ? "sel" : "muted"}" data-act="toggle-part" data-id="${p.id}">
             <div class="photo">${on ? '<span class="check">✓</span>' : '<span class="badge m">fora</span>'}${photoHtml(p)}</div>
@@ -652,6 +657,9 @@
           </div>`;
         }).join("");
         const canStart = sel.size >= 2 && sel.size <= GAME_MAX;
+        const hint = q.trim()
+          ? `${list.length} de ${all.length} · ${sel.size}/${GAME_MAX} na mesa`
+          : `${sel.size}/${GAME_MAX} na mesa`;
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="open-options">⚙</button><button class="iconbtn" data-act="to-home">⌂</button>`, sub: "Novo jogo" })}
           <div class="scroll">
@@ -662,8 +670,14 @@
               </div>
               <button class="iconbtn" data-act="open-options">⚙ Opções</button>
             </div>
-            <div class="section-h"><h2>Quem entra na partida?</h2><span class="hint">${sel.size}/${GAME_MAX} na mesa</span></div>
-            <div class="grid">${cards}</div>
+            <div class="section-h"><h2>Quem entra na partida?</h2><span class="hint">${hint}</span></div>
+            <div class="filter-bar">
+              <input id="newgame-filter" type="search" enterkeyhint="search" autocomplete="off" placeholder="Filtrar por nome…" value="${esc(q)}" />
+              ${q ? `<button class="clear" data-act="clear-newgame-filter" title="Limpar" aria-label="Limpar filtro">×</button>` : ""}
+            </div>
+            ${list.length
+              ? `<div class="grid">${cards}</div>`
+              : `<div class="empty">${q.trim() ? `Nenhum jogador com “${esc(q.trim())}”.` : "Cadastre jogadores no elenco primeiro."}</div>`}
           </div>
           <div class="actionbar">
             <button class="btn btn-primary" data-act="start-game" ${canStart ? "" : "disabled"}>Iniciar jogo</button>
@@ -1232,8 +1246,12 @@
         }
       });
       document.addEventListener("input", (e) => {
-        if (e.target && e.target.id === "roster-filter" && state.ui.screen === "roster") {
+        if (!e.target) return;
+        if (e.target.id === "roster-filter" && state.ui.screen === "roster") {
           state._rosterFilter = e.target.value;
+          render();
+        } else if (e.target.id === "newgame-filter" && state.ui.screen === "newgame") {
+          state._newgameFilter = e.target.value;
           render();
         }
       });
@@ -1332,6 +1350,7 @@
           case "open-games": modal = { type: "games", day: modal && modal.day ? modal.day : "" }; renderModal(); break;
           case "open-ranking": modal = { type: "ranking" }; renderModal(); break;
           case "clear-roster-filter": state._rosterFilter = ""; render(); break;
+          case "clear-newgame-filter": state._newgameFilter = ""; render(); break;
           case "clear-game-day": if (modal) { modal.day = ""; renderModal(); } break;
           case "open-game-detail": modal = { type: "gameDetail", id, day: modal && modal.day ? modal.day : "" }; renderModal(); break;
           case "ep-step": {
@@ -1386,7 +1405,7 @@
             if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
             state._gameReorder = false; state._reorder = false; state.ui.screen = "home"; render(); break;
           }
-          case "to-newgame": state._sel = null; state._reorder = false; state._gameReorder = false; state.ui.screen = "newgame"; render(); break;
+          case "to-newgame": state._sel = null; state._newgameFilter = ""; state._reorder = false; state._gameReorder = false; state.ui.screen = "newgame"; render(); break;
           case "to-roster": {
             if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
             state._gameReorder = false; state.ui.screen = "roster"; render(); break;
