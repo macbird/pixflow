@@ -864,7 +864,7 @@
           <h3>Adicionar jogador à partida</h3>
           ${full ? `<div class="callout n">Mesa cheia: máximo de ${GAME_MAX} jogadores na partida.</div>` : ""}
           ${!full && avail.length
-            ? `<div class="section-h"><h2 style="font-size:.85rem">Do elenco</h2><span class="hint">entra com ${pts} ${pts === 1 ? "ponto" : "pontos"} (igual a quem está mais corrido)</span></div><div class="grid">${cards}</div>`
+            ? `<div class="section-h"><h2 style="font-size:.85rem">Do elenco</h2><span class="hint">entra com ${pts} ${pts === 1 ? "ponto" : "pontos"} (correu as ${g.hands.length} ${g.hands.length === 1 ? "mão" : "mãos"})</span></div><div class="grid">${cards}</div>`
             : (!full ? `<div class="empty" style="padding:14px">Todos do elenco já estão na partida.</div>` : "")}
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Fechar</button>
@@ -874,16 +874,17 @@
       }
 
       function entryPoints() {
-        const alive = participantsAlive();
-        if (!alive.length) return state.config.startingPoints;
-        return Math.min(...alive.map((p) => p.points));
+        const g = state.game;
+        const hands = g && g.hands ? g.hands.length : 0;
+        return Math.max(0, state.config.startingPoints - hands * state.config.runVal);
       }
       function addParticipant(id) {
         const g = state.game;
         if (!g || g.finished) return false;
         if (g.participants.length >= GAME_MAX) return false;
         if (g.participants.some((p) => p.playerId === id)) return false;
-        g.participants.push({ playerId: id, points: entryPoints(), eliminated: false });
+        const pts = entryPoints();
+        g.participants.push({ playerId: id, points: pts, eliminated: pts <= 0 });
         syncArchive(g);
         return true;
       }

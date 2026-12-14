@@ -17,7 +17,7 @@ App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um únic
 2. **Novo jogo:** escolha quem entra (**máx. 12 na mesa**) e os **pontos iniciais** (em "Opções" dá pra ajustar os valores de correu/perdeu e ligar a recompra de vida).
 3. **Placar:** os **pontos** aparecem sempre, em cards 16:9. O **líder** leva badge com estrela **★** e quem está com **1 ponto** (última vida) fica em **destaque vermelho**.
    - **Corrigir pontos:** recurso escondido — **toque longo** num jogador do placar para ajustar (zerar elimina).
-   - **Adicionar jogador na partida:** botão **👤+** (um do elenco ou cadastrado na hora); entra com os pontos de **quem está mais corrido** (o menor placar atual). Limite de **12 na mesa**.
+   - **Adicionar jogador na partida:** botão **👤+** (um do elenco ou cadastrado na hora); entra como se tivesse **corrido todas as mãos** até ali (pontos iniciais − mãos × valor de correr). Limite de **12 na mesa**.
    - **Reordenar a mesa:** botão **⇅** ativa o modo **arrastar e soltar** (arraste pela alça ⠿); a ordem da mesa fica salva na partida.
    - **Histórico de mãos:** link **🕑 Histórico** (ou menu **⋯**) mostra, mão a mão, quem ganhou/perdeu e a variação de pontos (**só quem jogou** a mão).
 4. **Nova mão → Quem joga:** começa **ninguém selecionado** (só quem está com 1 ponto já entra marcado, pois não pode correr); selecione quem disputa — quem fica de fora **corre (−1)** automaticamente.
