@@ -31,7 +31,7 @@
         --sb: env(safe-area-inset-bottom, 0px);
         --st: env(safe-area-inset-top, 0px);
       }
-      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
       html, body { height: 100%; margin: 0; }
       body {
         font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
@@ -41,6 +41,7 @@
         overflow: hidden;
         user-select: none;
       }
+      .card img, .thumb img, .prev img { -webkit-user-drag: none; pointer-events: none; }
       #app { height: 100%; display: flex; flex-direction: column; }
 
       .topbar {
@@ -1320,10 +1321,14 @@
       let holdTimer = null;
       let holdId = null;
       function clearHold() { clearTimeout(holdTimer); holdTimer = null; holdId = null; }
+      document.addEventListener("contextmenu", (e) => {
+        if (e.target.closest && e.target.closest("[data-edit-id], .card, .photo")) e.preventDefault();
+      });
       document.addEventListener("pointerdown", (e) => {
         if (modal || state._gameReorder || !state.game || state.game.finished || state.ui.screen !== "score") return;
         const card = e.target.closest ? e.target.closest("[data-edit-id]") : null;
         if (!card) return;
+        e.preventDefault();
         holdId = card.getAttribute("data-edit-id");
         holdTimer = setTimeout(() => {
           const id = holdId; clearHold();
