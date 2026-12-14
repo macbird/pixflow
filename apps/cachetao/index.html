@@ -278,6 +278,16 @@
         font-size: clamp(1.6rem, 5.5vw, 3rem); font-weight: 900; letter-spacing: -.02em;
       }
       body.board-only .board-stage .card.out { opacity: .42; }
+      body.board-only .board-stage .card.leader {
+        border-color: var(--gold);
+        box-shadow: 0 0 0 1px rgba(242,193,78,.35), 0 12px 28px rgba(0,0,0,.28);
+      }
+      body.board-only .board-stage .card.leader .foot { background: rgba(242,193,78,.16); }
+      body.board-only .board-stage .badge.star {
+        font-size: clamp(.62rem, 1.6vw, .85rem);
+        padding: 4px 9px;
+        top: 8px; left: 8px;
+      }
       body.board-only .board-hint {
         position: fixed; left: 50%; bottom: calc(var(--sb) + 10px); transform: translateX(-50%);
         font-size: .72rem; color: rgba(169,198,183,.55); pointer-events: none; z-index: 30;
@@ -815,18 +825,33 @@
         return 4;
       }
 
+      function leaderIds(g) {
+        if (!g || g.finished) return new Set();
+        const alive = g.participants.filter((p) => !p.eliminated);
+        if (alive.length < 2) return new Set();
+        const top = Math.max(0, ...alive.map((p) => p.points));
+        const leaders = alive.filter((p) => p.points === top);
+        if (!leaders.length || leaders.length >= alive.length) return new Set();
+        return new Set(leaders.map((p) => p.playerId));
+      }
+
       function renderScore() {
         const g = state.game;
         if (!g) { state.ui.screen = "roster"; state._boardOnly = false; return renderRoster(); }
         const boardOnly = !!state._boardOnly;
+        const leaders = leaderIds(g);
+        const leaderLabel = leaders.size > 1 ? "★ líderes" : "★ líder";
         if (boardOnly) {
           const n = g.participants.length;
           const cols = boardCols(n);
           const cards = g.participants.map((p) => {
             const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
             const lastlife = !p.eliminated && p.points === 1;
-            return `<div class="card ${p.eliminated ? "out" : lastlife ? "lastlife" : ""}">
-              <div class="photo">${photoHtml(pl)}</div>
+            const leader = leaders.has(p.playerId);
+            const cls = p.eliminated ? "out" : lastlife ? "lastlife" : leader ? "leader win" : "";
+            const badge = leader ? `<span class="badge star">${leaderLabel}</span>` : "";
+            return `<div class="card ${cls}">
+              <div class="photo">${badge}${photoHtml(pl)}</div>
               <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
             </div>`;
           }).join("");
@@ -836,17 +861,16 @@
           return;
         }
         const reorder = !!state._gameReorder && g.participants.length >= 2 && !g.finished;
-        const top = Math.max(0, ...participantsAlive().map((p) => p.points));
         const editable = !g.finished;
         const cards = g.participants.map((p) => {
           const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
           const lastlife = !p.eliminated && p.points === 1;
-          const leader = !p.eliminated && !g.finished && p.points === top && participantsAlive().length > 1;
+          const leader = leaders.has(p.playerId);
           const cls = p.eliminated ? "out" : lastlife ? "lastlife" : leader ? "leader win" : "";
           const badge = p.eliminated
             ? '<span class="badge l">fora</span>'
             : lastlife ? '<span class="badge l">1 ponto</span>'
-            : leader ? '<span class="badge star">★ líder</span>' : "";
+            : leader ? `<span class="badge star">${leaderLabel}</span>` : "";
           return `<div class="card ${cls}" ${editable ? `data-edit-id="${esc(p.playerId)}"` : ""}>
             <div class="photo">${badge}${photoHtml(pl)}</div>
             <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
