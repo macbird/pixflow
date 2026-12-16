@@ -96,6 +96,7 @@
       .pip { width: 7px; height: 7px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
       .pip.w { background: #5aa9e6; }
       .pip.l { background: var(--lose); }
+      .pip.c { background: var(--gold); }
       .pip-more { font-size: .58rem; font-weight: 800; color: var(--mute); line-height: 1; margin-left: 1px; }
       body.cols3 .pip { width: 5px; height: 5px; }
       body.cols3 .record { gap: 2px; }
@@ -840,17 +841,18 @@
       }
 
       function handStats(playerId) {
-        let wins = 0, losses = 0;
+        let wins = 0, losses = 0, runs = 0;
         const hands = state.game && state.game.hands ? state.game.hands : [];
         hands.forEach((h) => {
           if (h.winnerId === playerId) wins += 1;
           else if ((h.selected || []).includes(playerId)) losses += 1;
+          else if (h.snapshot && h.snapshot[playerId] != null) runs += 1;
         });
-        return { wins, losses };
+        return { wins, losses, runs };
       }
       function recordHtml(playerId) {
-        const { wins, losses } = handStats(playerId);
-        if (!wins && !losses) return "";
+        const { wins, losses, runs } = handStats(playerId);
+        if (!wins && !losses && !runs) return "";
         const max = 8;
         const dots = (n, cls) => {
           const show = Math.min(n, max);
@@ -859,8 +861,12 @@
           if (n > max) s += `<span class="pip-more">+${n - max}</span>`;
           return s;
         };
-        const title = wins + (wins === 1 ? " vitória" : " vitórias") + " · " + losses + (losses === 1 ? " derrota" : " derrotas");
-        return `<span class="record" title="${esc(title)}">${dots(wins, "w")}${dots(losses, "l")}</span>`;
+        const title = [
+          wins + (wins === 1 ? " vitória" : " vitórias"),
+          losses + (losses === 1 ? " derrota" : " derrotas"),
+          runs + (runs === 1 ? " corrida" : " corridas"),
+        ].join(" · ");
+        return `<span class="record" title="${esc(title)}">${dots(wins, "w")}${dots(losses, "l")}${dots(runs, "c")}</span>`;
       }
       function footHtml(name, points, opts) {
         const o = opts || {};
