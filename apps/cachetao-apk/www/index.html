@@ -146,13 +146,58 @@
         0% { filter: grayscale(0) brightness(1); }
         100% { filter: grayscale(1) brightness(.68); }
       }
-      .badge.l.out-badge-pop {
+      .badge.l.out-badge-pop,
+      .badge.l.lastlife-badge-pop {
         animation: outBadgePop .55s cubic-bezier(.2, 1.35, .3, 1) both;
       }
       @keyframes outBadgePop {
         0% { transform: scale(2.1); opacity: 0; }
         55% { transform: scale(1); opacity: 1; }
         100% { transform: scale(1); opacity: 1; }
+      }
+      /* Líder: pulso breve na borda dourada */
+      .card.lead-anim {
+        animation: leadPulse .75s ease;
+      }
+      @keyframes leadPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(242,193,78,0); }
+        40% { box-shadow: 0 0 0 3px rgba(242,193,78,.65), 0 0 22px rgba(242,193,78,.45); }
+      }
+      .card.leader.lead-anim {
+        border-color: var(--gold);
+      }
+      /* 1 ponto: glow vermelho forte + badge */
+      .card.lastlife-anim {
+        animation: lastlifeHit .7s ease;
+      }
+      @keyframes lastlifeHit {
+        0%, 100% { box-shadow: 0 0 14px rgba(255,107,107,.3); }
+        35% { box-shadow: 0 0 0 3px rgba(255,107,107,.75), 0 0 28px rgba(255,107,107,.55); }
+      }
+      /* Campeão */
+      .winner-banner.win-anim {
+        animation: winBannerIn .55s cubic-bezier(.2, 1.2, .3, 1) both;
+      }
+      @keyframes winBannerIn {
+        0% { opacity: 0; transform: scale(.88) translateY(10px); }
+        100% { opacity: 1; transform: scale(1) translateY(0); }
+      }
+      /* Jogador entrou no meio */
+      .card.join-anim {
+        animation: joinIn .48s ease both;
+      }
+      @keyframes joinIn {
+        0% { opacity: 0; transform: translateY(14px) scale(.94); }
+        100% { opacity: 1; transform: none; }
+      }
+      /* Desfazer: flash discreto nos pontos */
+      .card .foot .pt.pt-undo-flash {
+        animation: undoFlash .5s ease;
+        color: var(--gold) !important;
+      }
+      @keyframes undoFlash {
+        0% { transform: scale(1.18); filter: brightness(1.35); }
+        100% { transform: scale(1); filter: none; }
       }
       /* Contagem dos pontos: bem discreta */
       .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(1.04); }
@@ -552,8 +597,10 @@
       let state = DEFAULT();
       let modal = null; // { type, ... }
       let draft = null; // hand draft { selected:Set, winnerId }
-      let scoreAnim = null; // { pts: {id:{from,to}}, status: {id:'leader'|'out'} }
+      let scoreAnim = null; // { pts, out[], leader[], lastlife[], undo, winBanner }
       let scoreAnimTok = 0;
+      let joinAnimId = null;
+      let winBannerAnim = false;
 
       /* ---------------- IndexedDB (fallback localStorage) ---------------- */
       function openDB() {
@@ -805,25 +852,42 @@
         save(); render();
       }
 
-      function queueScoreAnim(beforePts, beforeLeaders, beforeElim) {
+      function queueScoreAnim(beforePts, beforeLeaders, beforeElim, opts) {
         const g = state.game;
         if (!g || !beforePts) return;
-        const status = {};
+        opts = opts || {};
+        const afterLeaders = leaderIds(g);
+        const out = [];
+        const leader = [];
+        const lastlife = [];
         g.participants.forEach((p) => {
           const wasOut = !!(beforeElim && beforeElim[p.playerId]);
-          if (!wasOut && p.eliminated) status[p.playerId] = "out";
+          const from = beforePts[p.playerId];
+          if (!wasOut && p.eliminated) {
+            out.push(p.playerId);
+            return;
+          }
+          if (!(beforeLeaders && beforeLeaders.has(p.playerId)) && afterLeaders.has(p.playerId)) {
+            leader.push(p.playerId);
+          }
+          if (!p.eliminated && p.points === 1 && from != null && from !== 1) {
+            lastlife.push(p.playerId);
+          }
         });
         const pts = {};
+        const changed = [];
         g.participants.forEach((p) => {
           const from = beforePts[p.playerId];
           if (from == null || from === p.points) return;
-          // Quem acabou de ser eliminado: sem −N (só animação de fora)
-          if (status[p.playerId] === "out") return;
+          changed.push(p.playerId);
+          // Eliminação / desfazer: sem −N
+          if (opts.undo || out.indexOf(p.playerId) >= 0) return;
           pts[p.playerId] = { from, to: p.points };
         });
-        // Líder: animação ainda não definida (sem badge central)
-        scoreAnim = (Object.keys(pts).length || Object.keys(status).length)
-          ? { pts, status }
+        if (opts.winBanner) winBannerAnim = true;
+        const hasFx = Object.keys(pts).length || out.length || leader.length || lastlife.length || opts.undo || opts.winBanner;
+        scoreAnim = hasFx
+          ? { pts, out, leader, lastlife, undo: !!opts.undo, undoIds: opts.undo ? changed : [], winBanner: !!opts.winBanner }
           : null;
       }
 
@@ -835,13 +899,18 @@
           beforePts[p.playerId] = p.points;
           beforeElim[p.playerId] = !!p.eliminated;
         });
-        return { beforePts, beforeLeaders: leaderIds(g), beforeElim };
+        return {
+          beforePts,
+          beforeLeaders: leaderIds(g),
+          beforeElim,
+          beforeFinished: !!(g && g.finished),
+        };
       }
 
       function applyHand(selectedIds, winnerId) {
         const g = state.game;
         const snapshot = {};
-        const { beforePts, beforeLeaders, beforeElim } = captureAnimBefore();
+        const { beforePts, beforeLeaders, beforeElim, beforeFinished } = captureAnimBefore();
         g.participants.forEach((p) => {
           snapshot[p.playerId] = { points: p.points, eliminated: p.eliminated };
         });
@@ -862,7 +931,9 @@
           g.winnerId = alive[0] ? alive[0].playerId : null;
           rememberTable(g.participants.map((p) => p.playerId));
         }
-        queueScoreAnim(beforePts, beforeLeaders, beforeElim);
+        queueScoreAnim(beforePts, beforeLeaders, beforeElim, {
+          winBanner: !beforeFinished && !!g.finished,
+        });
         syncArchive(g);
         save();
       }
@@ -887,7 +958,7 @@
           }
         });
         g.finished = false; g.winnerId = null;
-        queueScoreAnim(beforePts, beforeLeaders, beforeElim);
+        queueScoreAnim(beforePts, beforeLeaders, beforeElim, { undo: true });
         syncArchive(g);
         save(); render();
       }
@@ -905,30 +976,64 @@
         return el ? el.closest(".card") : null;
       }
 
-      function runOutFx(statusMap, tok) {
-        Object.keys(statusMap || {}).forEach((id) => {
-          if (statusMap[id] !== "out") return;
+      function bumpCardClass(card, cls, tok, ms) {
+        if (!card) return;
+        card.classList.remove(cls);
+        void card.offsetWidth;
+        card.classList.add(cls);
+        setTimeout(() => { if (tok === scoreAnimTok) card.classList.remove(cls); }, ms);
+      }
+
+      function bumpBadge(card, popCls, tok, ms) {
+        if (!card) return;
+        const badge = card.querySelector(".badge.l, .badge.star");
+        if (!badge) return;
+        badge.classList.remove(popCls);
+        void badge.offsetWidth;
+        badge.classList.add(popCls);
+        setTimeout(() => { if (tok === scoreAnimTok) badge.classList.remove(popCls); }, ms);
+      }
+
+      function runStatusCardFx(anim, tok) {
+        (anim.out || []).forEach((id) => {
           const card = findCardEl(id);
-          if (!card) return;
-          card.classList.add("out-anim");
-          const badge = card.querySelector(".badge.l");
-          if (badge) {
-            badge.classList.remove("out-badge-pop");
-            void badge.offsetWidth;
-            badge.classList.add("out-badge-pop");
-          }
-          setTimeout(() => {
-            if (tok !== scoreAnimTok) return;
-            card.classList.remove("out-anim");
-            if (badge) badge.classList.remove("out-badge-pop");
-          }, 900);
+          bumpCardClass(card, "out-anim", tok, 900);
+          bumpBadge(card, "out-badge-pop", tok, 900);
         });
+        (anim.leader || []).forEach((id) => {
+          bumpCardClass(findCardEl(id), "lead-anim", tok, 800);
+        });
+        (anim.lastlife || []).forEach((id) => {
+          const card = findCardEl(id);
+          bumpCardClass(card, "lastlife-anim", tok, 800);
+          bumpBadge(card, "lastlife-badge-pop", tok, 800);
+        });
+      }
+
+      function runUndoFx(ids, tok) {
+        (ids || []).forEach((id) => {
+          const el = findPtEl(id);
+          if (!el) return;
+          el.classList.remove("pt-undo-flash");
+          void el.offsetWidth;
+          el.classList.add("pt-undo-flash");
+          setTimeout(() => { if (tok === scoreAnimTok) el.classList.remove("pt-undo-flash"); }, 520);
+        });
+      }
+
+      function runJoinFx(playerId) {
+        const card = findCardEl(playerId);
+        if (!card) return;
+        card.classList.remove("join-anim");
+        void card.offsetWidth;
+        card.classList.add("join-anim");
+        setTimeout(() => card.classList.remove("join-anim"), 600);
       }
 
       function runScoreAnim(retry) {
         if (!scoreAnim) return;
-        const ptsMap = scoreAnim.pts || {};
-        const statusMap = scoreAnim.status || {};
+        const anim = scoreAnim;
+        const ptsMap = anim.pts || {};
         // Liga TODOS os jogadores que mudaram (sem CSS.escape — quebra em WebViews antigos)
         const entries = Object.keys(ptsMap).map((id) => {
           const step = ptsMap[id];
@@ -941,9 +1046,9 @@
         }).filter(Boolean);
 
         const expected = Object.keys(ptsMap).filter((id) => Number(ptsMap[id].from) !== Number(ptsMap[id].to)).length;
-        const outIds = Object.keys(statusMap).filter((id) => statusMap[id] === "out");
-        const outReady = outIds.every((id) => !!findCardEl(id));
-        if (entries.length < expected || !outReady) {
+        const fxIds = [].concat(anim.out || [], anim.leader || [], anim.lastlife || [], anim.undoIds || []);
+        const fxReady = fxIds.every((id) => !!findCardEl(id) || !!findPtEl(id));
+        if (entries.length < expected || !fxReady) {
           // Alguns cards ainda não montaram — tenta de novo (sem consumir scoreAnim)
           if ((retry || 0) < 8) requestAnimationFrame(() => runScoreAnim((retry || 0) + 1));
           else scoreAnim = null;
@@ -955,7 +1060,11 @@
         const holdMs = 160;
         const deltaHoldMs = 900; // −N permanece no centro
 
-        runOutFx(statusMap, tok);
+        runStatusCardFx(anim, tok);
+        if (anim.undo) runUndoFx(anim.undoIds, tok);
+        if (anim.winBanner) {
+          setTimeout(() => { winBannerAnim = false; }, 700);
+        }
 
         if (!entries.length) return;
 
@@ -1057,6 +1166,11 @@
         if (s === "score" && scoreAnim) {
           // Dois frames: garante que o DOM do placar já pintou (mobile/WebView)
           requestAnimationFrame(() => requestAnimationFrame(runScoreAnim));
+        }
+        if (s === "score" && joinAnimId) {
+          const jid = joinAnimId;
+          joinAnimId = null;
+          requestAnimationFrame(() => requestAnimationFrame(() => runJoinFx(jid)));
         }
         const sc = document.querySelector("#app .scroll");
         if (!sc) return;
@@ -1324,7 +1438,7 @@
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>`, sub: reorder ? "Reordenar" : "Mão " + g.hands.length })}
           <div class="scroll${fill ? " score-fill-scroll" : ""}">
-            ${winner ? `<div class="winner-banner"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
+            ${winner ? `<div class="winner-banner${winBannerAnim ? " win-anim" : ""}"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
             ${reorder
               ? `<div class="section-h"><h2>Ordem da mesa</h2><span class="hint">arraste pela alça ⠿</span></div>
                  <div id="reorder-list" class="reorder-list">${scoreRowsHtml()}</div>
@@ -1607,6 +1721,7 @@
           hand.after[id] = after;
         });
         g.participants.push({ playerId: id, points: pts, eliminated: pts <= 0, joinedAt: g.hands.length });
+        joinAnimId = id;
         syncArchive(g);
         return true;
       }
