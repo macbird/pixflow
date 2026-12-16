@@ -95,15 +95,20 @@
       .card .foot .pt {
         font-size: 1.05rem; font-weight: 800; color: var(--gold); flex: none;
         font-variant-numeric: tabular-nums;
-        transition: transform .2s ease, color .2s ease;
-        display: inline-block; min-width: 1.2ch; text-align: right;
+        transition: transform .15s ease, color .15s ease;
+        display: inline-block; min-width: 1.35ch; text-align: right;
       }
-      .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(1.18); }
-      .card .foot .pt.pt-up { color: var(--win) !important; transform: scale(1.18); }
-      .card .foot .pt.pt-tick { animation: ptTick .38s ease; }
+      .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(1.22); }
+      .card .foot .pt.pt-up { color: var(--win) !important; transform: scale(1.22); }
+      .card .foot .pt.pt-step { animation: ptStep .2s ease; }
+      .card .foot .pt.pt-tick { animation: ptTick .42s ease; }
+      @keyframes ptStep {
+        0% { transform: scale(1.34); filter: brightness(1.25); }
+        100% { transform: scale(1.22); filter: none; }
+      }
       @keyframes ptTick {
-        0% { transform: scale(1.22); }
-        55% { transform: scale(.96); }
+        0% { transform: scale(1.28); }
+        55% { transform: scale(.94); }
         100% { transform: scale(1); }
       }
       .record { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 7px; }
@@ -485,7 +490,7 @@
       let modal = null; // { type, ... }
       let draft = null; // hand draft { selected:Set, winnerId }
       let scoreAnim = null; // { [playerId]: { from, to } } — anima pontos no placar
-      let scoreAnimRaf = 0;
+      let scoreAnimTok = 0;
 
       /* ---------------- IndexedDB (fallback localStorage) ---------------- */
       function openDB() {
@@ -809,37 +814,54 @@
         if (!scoreAnim) return;
         const anim = scoreAnim;
         scoreAnim = null;
-        if (scoreAnimRaf) cancelAnimationFrame(scoreAnimRaf);
+        const tok = ++scoreAnimTok;
         const entries = Object.entries(anim).map(([id, step]) => {
           const el = document.querySelector(`.pt[data-ptid="${CSS.escape(id)}"]`);
           if (!el) return null;
-          el.textContent = String(step.from);
-          el.classList.remove("pt-tick", "pt-up", "pt-down");
-          el.classList.add(step.to < step.from ? "pt-down" : "pt-up");
-          return { el, from: step.from, to: step.to };
+          const from = Number(step.from);
+          const to = Number(step.to);
+          if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return null;
+          el.textContent = String(from);
+          el.classList.remove("pt-tick", "pt-up", "pt-down", "pt-step");
+          el.classList.add(to < from ? "pt-down" : "pt-up");
+          return { el, from, to, dir: to < from ? -1 : 1, steps: Math.abs(to - from) };
         }).filter(Boolean);
         if (!entries.length) return;
-        const start = performance.now();
-        const dur = 520;
-        const tick = (now) => {
-          const p = Math.min(1, (now - start) / dur);
-          const eased = 1 - Math.pow(1 - p, 3);
-          entries.forEach(({ el, from, to }) => {
-            el.textContent = String(Math.round(from + (to - from) * eased));
+
+        const holdMs = 220; // mostra o valor antigo antes de contar
+        const stepMs = (steps) => Math.max(180, Math.min(260, Math.round(780 / Math.max(1, steps))));
+        const maxSteps = Math.max(...entries.map((e) => e.steps), 1);
+        const perStep = stepMs(maxSteps);
+
+        const finish = () => {
+          if (tok !== scoreAnimTok) return;
+          entries.forEach(({ el, to }) => {
+            el.textContent = String(to);
+            el.classList.remove("pt-up", "pt-down", "pt-step");
+            el.classList.add("pt-tick");
+            setTimeout(() => { if (tok === scoreAnimTok) el.classList.remove("pt-tick"); }, 420);
           });
-          if (p < 1) {
-            scoreAnimRaf = requestAnimationFrame(tick);
-          } else {
-            scoreAnimRaf = 0;
-            entries.forEach(({ el, to }) => {
-              el.textContent = String(to);
-              el.classList.remove("pt-up", "pt-down");
-              el.classList.add("pt-tick");
-              setTimeout(() => el.classList.remove("pt-tick"), 380);
-            });
-          }
         };
-        scoreAnimRaf = requestAnimationFrame(tick);
+
+        // Conta inteiro a inteiro: 10 → 9 → 8 (visível)
+        setTimeout(() => {
+          if (tok !== scoreAnimTok) return;
+          let step = 0;
+          const advance = () => {
+            if (tok !== scoreAnimTok) return;
+            step += 1;
+            entries.forEach((e) => {
+              const next = e.from + e.dir * Math.min(step, e.steps);
+              e.el.textContent = String(next);
+              e.el.classList.remove("pt-step");
+              void e.el.offsetWidth;
+              e.el.classList.add("pt-step");
+            });
+            if (step < maxSteps) setTimeout(advance, perStep);
+            else setTimeout(finish, 40);
+          };
+          advance();
+        }, holdMs);
       }
 
       /* ---------------- Render ---------------- */
