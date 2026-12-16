@@ -127,8 +127,24 @@
       }
       .card > .pt-delta.neg { color: var(--lose); }
       .card > .pt-delta.pos { color: var(--win); }
+      .card > .pt-delta.leadfx {
+        color: var(--gold);
+        font-size: clamp(3.2rem, 16vw, 5.6rem);
+        text-shadow: 0 3px 16px rgba(0,0,0,.65), 0 0 18px rgba(242,193,78,.55);
+      }
+      .card > .pt-delta.outfx {
+        color: var(--lose);
+        letter-spacing: .08em;
+        font-size: clamp(2.4rem, 12vw, 4.2rem);
+      }
       body.score-fill .score-fill-grid .card > .pt-delta {
         font-size: clamp(3rem, 15vw, 5.2rem);
+      }
+      body.score-fill .score-fill-grid .card > .pt-delta.leadfx {
+        font-size: clamp(3.6rem, 18vw, 6rem);
+      }
+      body.score-fill .score-fill-grid .card > .pt-delta.outfx {
+        font-size: clamp(2.8rem, 14vw, 4.8rem);
       }
       @keyframes deltaPulse {
         0%, 100% { transform: translate(-50%, -50%) scale(1); }
@@ -532,7 +548,7 @@
       let state = DEFAULT();
       let modal = null; // { type, ... }
       let draft = null; // hand draft { selected:Set, winnerId }
-      let scoreAnim = null; // { [playerId]: { from, to } } — anima pontos no placar
+      let scoreAnim = null; // { pts: {id:{from,to}}, status: {id:'leader'|'out'} }
       let scoreAnimTok = 0;
 
       /* ---------------- IndexedDB (fallback localStorage) ---------------- */
@@ -785,25 +801,48 @@
         save(); render();
       }
 
-      function queueScoreAnim(beforeMap) {
+      function queueScoreAnim(beforePts, beforeLeaders, beforeElim) {
         const g = state.game;
-        if (!g || !beforeMap) return;
-        const next = {};
+        if (!g || !beforePts) return;
+        const pts = {};
         g.participants.forEach((p) => {
-          const from = beforeMap[p.playerId];
+          const from = beforePts[p.playerId];
           if (from == null || from === p.points) return;
-          next[p.playerId] = { from, to: p.points };
+          pts[p.playerId] = { from, to: p.points };
         });
-        scoreAnim = Object.keys(next).length ? next : null;
+        const afterLeaders = leaderIds(g);
+        const status = {};
+        g.participants.forEach((p) => {
+          const wasOut = !!(beforeElim && beforeElim[p.playerId]);
+          if (!wasOut && p.eliminated) {
+            status[p.playerId] = "out";
+            return;
+          }
+          const wasLead = !!(beforeLeaders && beforeLeaders.has(p.playerId));
+          if (!wasLead && afterLeaders.has(p.playerId)) status[p.playerId] = "leader";
+        });
+        scoreAnim = (Object.keys(pts).length || Object.keys(status).length)
+          ? { pts, status }
+          : null;
+      }
+
+      function captureAnimBefore() {
+        const g = state.game;
+        const beforePts = {};
+        const beforeElim = {};
+        (g.participants || []).forEach((p) => {
+          beforePts[p.playerId] = p.points;
+          beforeElim[p.playerId] = !!p.eliminated;
+        });
+        return { beforePts, beforeLeaders: leaderIds(g), beforeElim };
       }
 
       function applyHand(selectedIds, winnerId) {
         const g = state.game;
         const snapshot = {};
-        const beforePts = {};
+        const { beforePts, beforeLeaders, beforeElim } = captureAnimBefore();
         g.participants.forEach((p) => {
           snapshot[p.playerId] = { points: p.points, eliminated: p.eliminated };
-          beforePts[p.playerId] = p.points;
         });
         g.participants.forEach((p) => {
           if (p.eliminated) return;
@@ -822,7 +861,7 @@
           g.winnerId = alive[0] ? alive[0].playerId : null;
           rememberTable(g.participants.map((p) => p.playerId));
         }
-        queueScoreAnim(beforePts);
+        queueScoreAnim(beforePts, beforeLeaders, beforeElim);
         syncArchive(g);
         save();
       }
@@ -833,8 +872,7 @@
         const last = g.hands.pop();
         const start = state.config.startingPoints;
         const run = state.config.runVal;
-        const beforePts = {};
-        g.participants.forEach((p) => { beforePts[p.playerId] = p.points; });
+        const { beforePts, beforeLeaders, beforeElim } = captureAnimBefore();
         g.participants.forEach((p) => {
           const s = last.snapshot[p.playerId];
           if (s) {
@@ -848,7 +886,7 @@
           }
         });
         g.finished = false; g.winnerId = null;
-        queueScoreAnim(beforePts);
+        queueScoreAnim(beforePts, beforeLeaders, beforeElim);
         syncArchive(g);
         save(); render();
       }
@@ -861,12 +899,45 @@
         return null;
       }
 
+      function showCenterFx(card, text, kindCls, tok, holdMs) {
+        if (!card) return null;
+        let deltaEl = card.querySelector(".pt-delta");
+        if (!deltaEl) {
+          deltaEl = document.createElement("span");
+          card.appendChild(deltaEl);
+        }
+        deltaEl.textContent = text;
+        deltaEl.className = "pt-delta " + kindCls;
+        void deltaEl.offsetWidth;
+        deltaEl.classList.add("show");
+        setTimeout(() => { if (tok === scoreAnimTok) deltaEl.classList.remove("show"); }, holdMs);
+        setTimeout(() => { if (deltaEl.parentNode) deltaEl.remove(); }, holdMs + 320);
+        return deltaEl;
+      }
+
+      function runStatusFx(statusMap, tok, delayMs) {
+        const holdMs = 900;
+        Object.keys(statusMap || {}).forEach((id) => {
+          const el = findPtEl(id);
+          const card = el && el.closest(".card");
+          if (!card) return;
+          const kind = statusMap[id];
+          const text = kind === "out" ? "FORA" : "★";
+          const cls = kind === "out" ? "outfx" : "leadfx";
+          setTimeout(() => {
+            if (tok !== scoreAnimTok) return;
+            showCenterFx(card, text, cls, tok, holdMs);
+          }, delayMs);
+        });
+      }
+
       function runScoreAnim(retry) {
         if (!scoreAnim) return;
-        const anim = scoreAnim;
+        const ptsMap = scoreAnim.pts || {};
+        const statusMap = scoreAnim.status || {};
         // Liga TODOS os jogadores que mudaram (sem CSS.escape — quebra em WebViews antigos)
-        const entries = Object.keys(anim).map((id) => {
-          const step = anim[id];
+        const entries = Object.keys(ptsMap).map((id) => {
+          const step = ptsMap[id];
           const el = findPtEl(id);
           if (!el) return null;
           const from = Number(step.from);
@@ -875,8 +946,10 @@
           return { id, el, from, to, dir: to < from ? -1 : 1, steps: Math.abs(to - from) };
         }).filter(Boolean);
 
-        const expected = Object.keys(anim).filter((id) => Number(anim[id].from) !== Number(anim[id].to)).length;
-        if (entries.length < expected) {
+        const expected = Object.keys(ptsMap).filter((id) => Number(ptsMap[id].from) !== Number(ptsMap[id].to)).length;
+        const statusIds = Object.keys(statusMap);
+        const statusReady = statusIds.every((id) => !!findPtEl(id));
+        if (entries.length < expected || !statusReady) {
           // Alguns cards ainda não montaram — tenta de novo (sem consumir scoreAnim)
           if ((retry || 0) < 8) requestAnimationFrame(() => runScoreAnim((retry || 0) + 1));
           else scoreAnim = null;
@@ -885,6 +958,15 @@
 
         scoreAnim = null; // só limpa depois de achar os elementos
         const tok = ++scoreAnimTok;
+        const holdMs = 160;
+        const deltaHoldMs = 900; // −N permanece no centro
+        const statusHoldMs = 900;
+
+        if (!entries.length) {
+          runStatusFx(statusMap, tok, 120);
+          return;
+        }
+
         entries.forEach((e) => {
           const card = e.el.closest(".card");
           let deltaEl = card && card.querySelector(".pt-delta");
@@ -907,14 +989,12 @@
         });
 
         // Delta fica em evidência; a contagem do placar é rápida e discreta
-        const holdMs = 160;
         const maxSteps = Math.max(...entries.map((e) => e.steps), 1);
         const perStep = Math.max(90, Math.min(140, Math.round(360 / maxSteps)));
-        const deltaHoldMs = 900; // −N permanece no centro
 
         const finish = () => {
           if (tok !== scoreAnimTok) return;
-          entries.forEach(({ el, deltaEl, to }) => {
+          entries.forEach(({ el, deltaEl, to, id }) => {
             el.textContent = String(to);
             el.classList.remove("pt-up", "pt-down", "pt-step");
             el.classList.add("pt-tick");
@@ -923,7 +1003,22 @@
               setTimeout(() => { if (deltaEl.parentNode) deltaEl.remove(); }, deltaHoldMs + 320);
             }
             setTimeout(() => { if (tok === scoreAnimTok) el.classList.remove("pt-tick"); }, 280);
+            // Mesmo card: ★/FORA só depois do −N
+            if (statusMap[id]) {
+              const kind = statusMap[id];
+              const text = kind === "out" ? "FORA" : "★";
+              const cls = kind === "out" ? "outfx" : "leadfx";
+              const card = el.closest(".card");
+              setTimeout(() => {
+                if (tok !== scoreAnimTok) return;
+                showCenterFx(card, text, cls, tok, statusHoldMs);
+              }, deltaHoldMs + 60);
+            }
           });
+          // Cards só de status (viram líder sem mudar pontos)
+          const onlyStatus = {};
+          statusIds.forEach((id) => { if (!ptsMap[id]) onlyStatus[id] = statusMap[id]; });
+          runStatusFx(onlyStatus, tok, 180);
         };
 
         // Conta inteiro a inteiro (discreto) enquanto o −N domina o card
@@ -945,6 +1040,8 @@
           };
           advance();
         }, holdMs);
+
+        void afterDeltaMs; // timing documentado; status no mesmo card usa deltaHoldMs no finish
       }
 
       /* ---------------- Render ---------------- */
@@ -1191,7 +1288,7 @@
         const ptCls = "pt" + (o.lastlife ? " one" : "");
         const ptStyle = o.eliminated ? ' style="color:var(--lose)"' : "";
         const rec = o.playerId ? recordHtml(o.playerId) : "";
-        const anim = o.playerId && scoreAnim && scoreAnim[o.playerId];
+        const anim = o.playerId && scoreAnim && scoreAnim.pts && scoreAnim.pts[o.playerId];
         const shown = anim ? anim.from : points;
         const ptId = o.playerId ? ` data-ptid="${esc(o.playerId)}"` : "";
         return `<div class="foot"><div class="meta"><span class="nm">${esc(name)}</span>${rec}</div><span class="pt-wrap"><span class="${ptCls}"${ptId}${ptStyle}>${shown}</span></span></div>`;
@@ -1940,11 +2037,13 @@
             const g = state.game;
             const p = g && g.participants.find((x) => x.playerId === modal.id);
             if (p) {
+              const { beforePts, beforeLeaders, beforeElim } = captureAnimBefore();
               p.points = modal.points;
               p.eliminated = modal.points <= 0;
               const alive = participantsAlive();
               if (alive.length <= 1 && g.participants.length > 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; }
               else { g.finished = false; g.winnerId = null; }
+              queueScoreAnim(beforePts, beforeLeaders, beforeElim);
               syncArchive(g);
             }
             closeModal(); save(); render(); break;
