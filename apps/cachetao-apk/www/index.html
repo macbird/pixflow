@@ -77,6 +77,7 @@
 
       /* Grid of player cards */
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+      body.cols2 .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
       body.cols3 .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
       body.cols3 .card .foot { padding: 4px 5px; gap: 3px; }
       body.cols3 .card .foot .nm { font-size: .68rem; }
@@ -100,6 +101,41 @@
       .pip-more { font-size: .58rem; font-weight: 800; color: var(--mute); line-height: 1; margin-left: 1px; }
       body.cols3 .pip { width: 5px; height: 5px; }
       body.cols3 .record { gap: 2px; }
+
+      /* Placar normal: preencher a tela (sem faixa vazia / sem scroll se couber) */
+      body.score-fill .score-fill-scroll {
+        display: flex; flex-direction: column; gap: 6px;
+        overflow: hidden; min-height: 0;
+      }
+      body.score-fill .score-fill-scroll .section-h,
+      body.score-fill .score-fill-scroll .winner-banner { flex: none; }
+      body.score-fill .score-fill-grid {
+        flex: 1 1 auto; min-height: 0; height: 100%;
+        align-content: stretch;
+        grid-template-columns: repeat(var(--score-cols, 3), minmax(0, 1fr));
+        grid-template-rows: repeat(var(--score-rows, 1), minmax(0, 1fr));
+        gap: clamp(5px, 1.2vw, 8px);
+      }
+      body.score-fill .score-fill-grid .card {
+        min-height: 0; height: 100%;
+        display: flex; flex-direction: column;
+      }
+      body.score-fill .score-fill-grid .card .photo {
+        flex: 1 1 auto; min-height: 0; aspect-ratio: auto; width: 100%;
+      }
+      body.score-fill .score-fill-grid .card .photo img {
+        object-fit: cover; object-position: center top;
+      }
+      body.score-fill .score-fill-grid .card .foot { flex: none; }
+      .seg {
+        display: inline-flex; border: 1px solid var(--line); border-radius: 10px;
+        overflow: hidden; background: var(--surface);
+      }
+      .seg button {
+        appearance: none; border: none; background: transparent; color: var(--dim);
+        padding: 7px 11px; font-size: .78rem; font-weight: 700; cursor: pointer;
+      }
+      .seg button.on { background: var(--surface-3); color: var(--text); }
       .card.muted { opacity: .5; }
       .card.sel { border: 2px solid var(--win); }
       .card.win { border: 2px solid var(--gold); }
@@ -381,12 +417,29 @@
       const GAME_MAX = 12;
       const DEFAULT = () => ({
         roster: [],
-        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, cols3: false },
+        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true },
         game: null,
         games: [],
         lastTable: null,
         ui: { screen: "home" },
       });
+
+      function normalizeConfig(cfg) {
+        const c = cfg || {};
+        if (c.scoreCols == null) c.scoreCols = c.cols3 ? 3 : 0;
+        c.scoreCols = [0, 2, 3].includes(Number(c.scoreCols)) ? Number(c.scoreCols) : 3;
+        if (c.scoreFill == null) c.scoreFill = true;
+        c.scoreFill = !!c.scoreFill;
+        delete c.cols3;
+        return c;
+      }
+      function scoreColsEffective() {
+        const n = Number(state.config.scoreCols) || 0;
+        return n === 2 || n === 3 ? n : 0;
+      }
+      function scoreFillOn() {
+        return !!state.config.scoreFill && scoreColsEffective() > 0;
+      }
 
       let state = DEFAULT();
       let modal = null; // { type, ... }
@@ -704,7 +757,10 @@
       }
 
       function render() {
-        document.body.classList.toggle("cols3", !!state.config.cols3);
+        const cols = scoreColsEffective();
+        document.body.classList.toggle("cols2", cols === 2);
+        document.body.classList.toggle("cols3", cols === 3);
+        document.body.classList.toggle("score-fill", !!(scoreFillOn() && state.ui.screen === "score" && state.game && !state._boardOnly && !state._gameReorder));
         document.body.classList.toggle("board-only", !!(state._boardOnly && state.ui.screen === "score" && state.game));
         const prev = document.querySelector("#app .scroll");
         const keep = prev ? prev.scrollTop : 0;
@@ -961,6 +1017,9 @@
         }
         const reorder = !!state._gameReorder && g.participants.length >= 2 && !g.finished;
         const editable = !g.finished;
+        const fill = scoreFillOn() && !reorder;
+        const cols = scoreColsEffective() || 3;
+        const rows = Math.max(1, Math.ceil(g.participants.length / cols));
         const cards = g.participants.map((p) => {
           const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
           const lastlife = !p.eliminated && p.points === 1;
@@ -978,16 +1037,17 @@
         const winnerPart = g.finished ? g.participants.find((p) => p.playerId === g.winnerId) : null;
         const winner = winnerPart ? playerById(winnerPart.playerId) : null;
         const winnerPts = winnerPart ? winnerPart.points : 0;
+        const gridStyle = fill ? `style="--score-cols:${cols};--score-rows:${rows}"` : "";
         app.innerHTML = `
           ${topbar({ right: `<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>`, sub: reorder ? "Reordenar" : "Mão " + g.hands.length })}
-          <div class="scroll">
+          <div class="scroll${fill ? " score-fill-scroll" : ""}">
             ${winner ? `<div class="winner-banner"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
             ${reorder
               ? `<div class="section-h"><h2>Ordem da mesa</h2><span class="hint">arraste pela alça ⠿</span></div>
                  <div id="reorder-list" class="reorder-list">${scoreRowsHtml()}</div>
                  <div class="callout">Arraste os jogadores para definir a ordem da mesa. Fica salva na partida.</div>`
               : `<div class="section-h"><h2>Placar</h2><span style="display:flex;gap:6px;flex:none"><button class="linkbtn" data-act="open-games">Partidas</button>${g.hands.length ? `<button class="linkbtn" data-act="open-history">Mãos</button>` : ""}</span></div>
-                 <div class="grid">${cards}</div>`}
+                 <div class="grid${fill ? " score-fill-grid" : ""}" ${gridStyle}>${cards}</div>`}
           </div>
           <div class="actionbar">
             ${reorder
@@ -1153,9 +1213,17 @@
           <div class="row-opts"><span class="lab">Recompra de vida</span>
             <div class="toggle ${c.buyback ? "on" : ""}" data-act="toggle-buyback"><div class="k"></div></div>
           </div>
-          <div class="row-opts"><span class="lab">Cards em 3 colunas</span>
-            <div class="toggle ${c.cols3 ? "on" : ""}" data-act="toggle-cols"><div class="k"></div></div>
+          <div class="row-opts"><span class="lab">Colunas do placar</span>
+            <div class="seg" data-act="set-score-cols">
+              <button type="button" data-cols="0" class="${!c.scoreCols ? "on" : ""}">Auto</button>
+              <button type="button" data-cols="2" class="${c.scoreCols === 2 ? "on" : ""}">2</button>
+              <button type="button" data-cols="3" class="${c.scoreCols === 3 ? "on" : ""}">3</button>
+            </div>
           </div>
+          <div class="row-opts"><span class="lab">Preencher tela</span>
+            <div class="toggle ${c.scoreFill ? "on" : ""}" data-act="toggle-score-fill"><div class="k"></div></div>
+          </div>
+          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas).</div>
           <div class="rules" style="margin-top:8px"><span class="k win">Ganhou</span> mantém · <span class="k run">Correu</span> −${c.runVal} · <span class="k lose">Perdeu</span> −${c.loseVal}</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px"><button class="btn btn-primary" data-act="close-modal">Pronto</button></div>
         </div></div>`;
@@ -1444,8 +1512,15 @@
             <button class="btn btn-ghost" data-act="open-ranking" style="flex:1;justify-content:flex-start">🏆 Ranking</button>
             ${activeGame && state.game.participants.length < GAME_MAX ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
             <button class="btn btn-ghost" data-act="reorder-players" style="flex:1;justify-content:flex-start">⇅ Reordenar jogadores</button>
-            <div class="row-opts" style="width:100%"><span class="lab">Cards em 3 colunas</span>
-              <div class="toggle ${state.config.cols3 ? "on" : ""}" data-act="toggle-cols"><div class="k"></div></div>
+            <div class="row-opts" style="width:100%"><span class="lab">Colunas do placar</span>
+              <div class="seg" data-act="set-score-cols">
+                <button type="button" data-cols="0" class="${!state.config.scoreCols ? "on" : ""}">Auto</button>
+                <button type="button" data-cols="2" class="${state.config.scoreCols === 2 ? "on" : ""}">2</button>
+                <button type="button" data-cols="3" class="${state.config.scoreCols === 3 ? "on" : ""}">3</button>
+              </div>
+            </div>
+            <div class="row-opts" style="width:100%"><span class="lab">Preencher tela</span>
+              <div class="toggle ${state.config.scoreFill ? "on" : ""}" data-act="toggle-score-fill"><div class="k"></div></div>
             </div>
             ${inGame ? '<button class="btn btn-ghost" data-act="board-only" style="flex:1;justify-content:flex-start">▣ Placar grande</button>' : ""}
             <button class="btn btn-ghost" data-act="fullscreen" style="flex:1;justify-content:flex-start">⛶ Tela cheia</button>
@@ -1498,6 +1573,7 @@
             const s = obj && obj.state ? obj.state : obj;
             if (!s || !Array.isArray(s.roster)) throw 0;
             state = Object.assign(DEFAULT(), s);
+            state.config = normalizeConfig(Object.assign(DEFAULT().config, s.config || {}));
             state._sel = null; state._boardOnly = false; modal = null; draft = null;
             (state.roster || []).forEach((p) => { if (!safePhotoSrc(p.photo)) p.photo = null; });
             save(); render(); toast("Backup importado");
@@ -1758,7 +1834,15 @@
             save(); renderModal(); break;
           }
           case "toggle-buyback": state.config.buyback = !state.config.buyback; save(); renderModal(); break;
-          case "toggle-cols": state.config.cols3 = !state.config.cols3; save(); render(); break;
+          case "toggle-score-fill": state.config.scoreFill = !state.config.scoreFill; save(); render(); break;
+          case "set-score-cols": {
+            const b = e.target.closest("button[data-cols]");
+            if (!b) break;
+            const n = Number(b.getAttribute("data-cols"));
+            state.config.scoreCols = [0, 2, 3].includes(n) ? n : 3;
+            if (state.config.scoreCols === 0) state.config.scoreFill = false;
+            save(); render(); break;
+          }
           case "start-game": {
             const ids = (Array.isArray(state._sel) ? state._sel : []).filter((id) => playerById(id));
             if (ids.length >= 2 && ids.length <= GAME_MAX) startGame(ids);
@@ -1921,7 +2005,7 @@
         const saved = await dbGet("state");
         if (saved && Array.isArray(saved.roster)) {
           state = Object.assign(DEFAULT(), saved);
-          state.config = Object.assign(DEFAULT().config, saved.config || {});
+          state.config = normalizeConfig(Object.assign(DEFAULT().config, saved.config || {}));
           state.ui = saved.ui || { screen: state.game && !state.game.finished ? "score" : "home" };
           state._sel = null;
           state._boardOnly = false;
