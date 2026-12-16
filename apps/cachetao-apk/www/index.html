@@ -262,13 +262,13 @@
       body.board-only #app { height: 100%; position: relative; overflow: hidden; }
       body.board-only .board-stage {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        grid-template-rows: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: repeat(4, minmax(0, 1fr));
         gap: clamp(5px, 1vw, 10px);
         padding: 8px;
         align-content: stretch;
         box-sizing: border-box;
-        /* Celular no centro da mesa: grade + fotos/dados girados 90° */
+        /* Celular no centro da mesa: grade 3×4 + fotos/dados girados 90° */
         position: absolute;
         left: 50%;
         top: 50%;
@@ -276,13 +276,6 @@
         height: 100dvw;
         transform: translate(-50%, -50%) rotate(90deg);
         transform-origin: center center;
-      }
-      /* Telas bem estreitas: 3×4 para cada vaga ficar mais alta (retrato) */
-      @media (max-aspect-ratio: 0.72) {
-        body.board-only .board-stage {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          grid-template-rows: repeat(4, minmax(0, 1fr));
-        }
       }
       body.board-only .board-stage .card {
         cursor: default; min-height: 0; height: 100%;
