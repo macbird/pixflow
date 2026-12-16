@@ -262,32 +262,50 @@
       body.board-only .board-stage {
         flex: 1; min-height: 0; width: 100%;
         display: grid;
-        gap: clamp(8px, 1.6vw, 16px);
-        padding: calc(var(--st) + 10px) 12px calc(var(--sb) + 10px);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+        gap: clamp(6px, 1.2vw, 12px);
+        padding: calc(var(--st) + 8px) 10px calc(var(--sb) + 8px);
         align-content: stretch;
         box-sizing: border-box;
       }
+      @media (min-aspect-ratio: 1.35) {
+        body.board-only .board-stage {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+          grid-template-rows: repeat(2, minmax(0, 1fr));
+        }
+      }
       body.board-only .board-stage .card {
         cursor: default; min-height: 0; height: 100%;
-        display: flex; flex-direction: column;
-        border-width: 2px;
+        display: flex; flex-direction: row; align-items: stretch;
+        border-width: 2px; overflow: hidden;
       }
       body.board-only .board-stage .card .photo {
-        flex: 1 1 auto; min-height: 0; aspect-ratio: auto; width: 100%;
+        flex: 0 0 44%; width: 44%; min-width: 0; min-height: 0;
+        aspect-ratio: auto; height: auto; align-self: stretch;
+        background: #0a1a14;
       }
-      body.board-only .board-stage .card .photo .ini { font-size: clamp(1.6rem, 5vw, 3.2rem); }
+      body.board-only .board-stage .card .photo img {
+        width: 100%; height: 100%; object-fit: contain; object-position: center; display: block;
+      }
+      body.board-only .board-stage .card .photo .ini { font-size: clamp(1.1rem, 3.2vw, 2.2rem); }
       body.board-only .board-stage .card .foot {
-        flex: none; padding: clamp(8px, 1.8vw, 16px) clamp(10px, 2vw, 18px);
-        gap: 10px;
+        flex: 1 1 auto; min-width: 0; flex-direction: column;
+        justify-content: center; align-items: stretch;
+        padding: clamp(6px, 1.2vw, 12px) clamp(8px, 1.4vw, 14px);
+        gap: 6px;
       }
+      body.board-only .board-stage .card .foot .meta { gap: 4px; }
       body.board-only .board-stage .card .foot .nm {
-        font-size: clamp(.95rem, 2.6vw, 1.45rem); font-weight: 700;
+        font-size: clamp(.75rem, 1.8vw, 1.15rem); font-weight: 700;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       body.board-only .board-stage .card .foot .pt {
-        font-size: clamp(1.6rem, 5.5vw, 3rem); font-weight: 900; letter-spacing: -.02em;
+        font-size: clamp(1.25rem, 3.6vw, 2.4rem); font-weight: 900; letter-spacing: -.02em;
+        align-self: flex-start;
       }
-      body.board-only .board-stage .pip { width: clamp(8px, 1.4vw, 12px); height: clamp(8px, 1.4vw, 12px); }
-      body.board-only .board-stage .record { gap: 4px; }
+      body.board-only .board-stage .pip { width: clamp(6px, 1.1vw, 10px); height: clamp(6px, 1.1vw, 10px); }
+      body.board-only .board-stage .record { gap: 3px; }
       body.board-only .board-stage .card.out { opacity: .42; }
       body.board-only .board-stage .card.leader {
         border-color: var(--gold);
@@ -295,9 +313,15 @@
       }
       body.board-only .board-stage .card.leader .foot { background: rgba(242,193,78,.16); }
       body.board-only .board-stage .badge.star {
-        font-size: clamp(.62rem, 1.6vw, .85rem);
-        padding: 4px 9px;
-        top: 8px; left: 8px;
+        font-size: clamp(.52rem, 1.2vw, .72rem);
+        padding: 3px 7px;
+        top: 6px; left: 6px;
+      }
+      body.board-only .board-stage .card.board-slot-empty {
+        background: transparent;
+        border: 1px dashed rgba(255,255,255,.1);
+        box-shadow: none;
+        pointer-events: none;
       }
       body.board-only .board-hint {
         position: fixed; left: 50%; bottom: calc(var(--sb) + 10px); transform: translateX(-50%);
@@ -822,14 +846,6 @@
         if (list) list.innerHTML = scoreRowsHtml();
       }
 
-      function boardCols(n) {
-        if (n <= 1) return 1;
-        if (n === 2) return 2;
-        if (n <= 4) return 2;
-        if (n <= 9) return 3;
-        return 4;
-      }
-
       function leaderIds(g) {
         if (!g || g.finished) return new Set();
         const alive = g.participants.filter((p) => !p.eliminated);
@@ -887,21 +903,25 @@
         const leaders = leaderIds(g);
         const leaderLabel = leaders.size > 1 ? "★ líderes" : "★ líder";
         if (boardOnly) {
-          const n = g.participants.length;
-          const cols = boardCols(n);
-          const cards = g.participants.map((p) => {
+          const cards = [];
+          for (let i = 0; i < GAME_MAX; i++) {
+            const p = g.participants[i];
+            if (!p) {
+              cards.push('<div class="card board-slot-empty" aria-hidden="true"></div>');
+              continue;
+            }
             const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
             const lastlife = !p.eliminated && p.points === 1;
             const leader = leaders.has(p.playerId);
             const cls = p.eliminated ? "out" : lastlife ? "lastlife" : leader ? "leader win" : "";
             const badge = leader ? `<span class="badge star">${leaderLabel}</span>` : "";
-            return `<div class="card ${cls}">
+            cards.push(`<div class="card ${cls}">
               <div class="photo">${badge}${photoHtml(pl)}</div>
               ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife, eliminated: p.eliminated })}
-            </div>`;
-          }).join("");
+            </div>`);
+          }
           app.innerHTML = `
-            <div class="board-stage" data-act="board-tap" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${Math.ceil(n / cols)},minmax(0,1fr))">${cards}</div>
+            <div class="board-stage" data-act="board-tap">${cards.join("")}</div>
             <div class="board-hint">Toque duas vezes para sair</div>`;
           return;
         }
