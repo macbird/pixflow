@@ -89,8 +89,16 @@
       .card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .card .ini { font-size: 1.6rem; font-weight: 800; color: #0d1f18; }
       .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; }
+      .card .foot .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
       .card .foot .nm { font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .card .foot .pt { font-size: 1.05rem; font-weight: 800; color: var(--gold); flex: none; font-variant-numeric: tabular-nums; }
+      .record { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 7px; }
+      .pip { width: 7px; height: 7px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
+      .pip.w { background: #5aa9e6; }
+      .pip.l { background: var(--lose); }
+      .pip-more { font-size: .58rem; font-weight: 800; color: var(--mute); line-height: 1; margin-left: 1px; }
+      body.cols3 .pip { width: 5px; height: 5px; }
+      body.cols3 .record { gap: 2px; }
       .card.muted { opacity: .5; }
       .card.sel { border: 2px solid var(--win); }
       .card.win { border: 2px solid var(--gold); }
@@ -277,6 +285,8 @@
       body.board-only .board-stage .card .foot .pt {
         font-size: clamp(1.6rem, 5.5vw, 3rem); font-weight: 900; letter-spacing: -.02em;
       }
+      body.board-only .board-stage .pip { width: clamp(8px, 1.4vw, 12px); height: clamp(8px, 1.4vw, 12px); }
+      body.board-only .board-stage .record { gap: 4px; }
       body.board-only .board-stage .card.out { opacity: .42; }
       body.board-only .board-stage .card.leader {
         border-color: var(--gold);
@@ -829,6 +839,37 @@
         return new Set(leaders.map((p) => p.playerId));
       }
 
+      function handStats(playerId) {
+        let wins = 0, losses = 0;
+        const hands = state.game && state.game.hands ? state.game.hands : [];
+        hands.forEach((h) => {
+          if (h.winnerId === playerId) wins += 1;
+          else if ((h.selected || []).includes(playerId)) losses += 1;
+        });
+        return { wins, losses };
+      }
+      function recordHtml(playerId) {
+        const { wins, losses } = handStats(playerId);
+        if (!wins && !losses) return "";
+        const max = 8;
+        const dots = (n, cls) => {
+          const show = Math.min(n, max);
+          let s = "";
+          for (let i = 0; i < show; i++) s += `<span class="pip ${cls}"></span>`;
+          if (n > max) s += `<span class="pip-more">+${n - max}</span>`;
+          return s;
+        };
+        const title = wins + (wins === 1 ? " vitória" : " vitórias") + " · " + losses + (losses === 1 ? " derrota" : " derrotas");
+        return `<span class="record" title="${esc(title)}">${dots(wins, "w")}${dots(losses, "l")}</span>`;
+      }
+      function footHtml(name, points, opts) {
+        const o = opts || {};
+        const ptCls = "pt" + (o.lastlife ? " one" : "");
+        const ptStyle = o.eliminated ? ' style="color:var(--lose)"' : "";
+        const rec = o.playerId ? recordHtml(o.playerId) : "";
+        return `<div class="foot"><div class="meta"><span class="nm">${esc(name)}</span>${rec}</div><span class="${ptCls}"${ptStyle}>${points}</span></div>`;
+      }
+
       function renderScore() {
         const g = state.game;
         if (!g) { state.ui.screen = "roster"; state._boardOnly = false; return renderRoster(); }
@@ -846,7 +887,7 @@
             const badge = leader ? `<span class="badge star">${leaderLabel}</span>` : "";
             return `<div class="card ${cls}">
               <div class="photo">${badge}${photoHtml(pl)}</div>
-              <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
+              ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife, eliminated: p.eliminated })}
             </div>`;
           }).join("");
           app.innerHTML = `
@@ -867,7 +908,7 @@
             : leader ? `<span class="badge star">${leaderLabel}</span>` : "";
           return `<div class="card ${cls}" ${editable ? `data-edit-id="${esc(p.playerId)}"` : ""}>
             <div class="photo">${badge}${photoHtml(pl)}</div>
-            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}" style="${p.eliminated ? "color:var(--lose)" : ""}">${p.points}</span></div>
+            ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife, eliminated: p.eliminated })}
           </div>`;
         }).join("");
         const winnerPart = g.finished ? g.participants.find((p) => p.playerId === g.winnerId) : null;
@@ -1069,7 +1110,7 @@
             : `<span class="badge m">corre −${state.config.runVal}</span>`;
           return `<div class="card ${on ? "sel" : "muted"} ${lastlife ? "lastlife" : ""}" ${lastlife ? "" : `data-act="toggle-play" data-id="${esc(p.playerId)}"`}>
             <div class="photo">${badge}${photoHtml(pl)}</div>
-            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}">${p.points}</span></div>
+            ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife })}
           </div>`;
         }).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
@@ -1092,7 +1133,7 @@
           const win = draft.winnerId === id;
           return `<div class="card ${win ? "win" : ""} ${!win && lastlife ? "lastlife" : ""}" data-act="pick-winner" data-id="${esc(id)}">
             <div class="photo">${win ? '<span class="badge g">★ vence</span><span class="check gold">✓</span>' : `<span class="badge l">perde −${state.config.loseVal}</span>`}${photoHtml(pl)}</div>
-            <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}">${part.points}</span></div>
+            ${footHtml(pl.name, part.points, { playerId: id, lastlife })}
           </div>`;
         }).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
@@ -1124,7 +1165,7 @@
             const lastlife = !p.eliminated && p.points === 1;
             return `<div class="card ${kind === "g" ? "win" : ""} ${lastlife ? "lastlife" : ""}">
               <div class="photo"><span class="badge ${kind === "g" ? "g" : kind === "l" ? "l" : "m"}">${note}</span>${photoHtml(pl)}</div>
-              <div class="foot"><span class="nm">${esc(pl.name)}</span><span class="pt ${lastlife ? "one" : ""}">${p.points}</span></div>
+              ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife, eliminated: p.eliminated })}
             </div>`;
           }).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
