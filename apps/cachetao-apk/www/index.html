@@ -106,15 +106,27 @@
         display: inline-block; min-width: 1.35ch; text-align: right;
         line-height: 1;
       }
-      .card .foot .pt-delta {
-        position: absolute; right: 0; bottom: calc(100% + 1px);
-        font-size: .72rem; font-weight: 800; line-height: 1;
-        opacity: 0; transform: translateY(6px);
+      .card > .pt-delta {
+        position: absolute; left: 50%; top: 50%;
+        transform: translate(-50%, -40%) scale(.72);
+        z-index: 6;
+        font-size: clamp(2.4rem, 12vw, 4.2rem);
+        font-weight: 900; line-height: 1;
+        letter-spacing: -.04em;
+        opacity: 0;
         pointer-events: none; white-space: nowrap;
+        text-shadow: 0 2px 10px rgba(0,0,0,.55), 0 0 1px rgba(0,0,0,.8);
       }
-      .card .foot .pt-delta.show { opacity: 1; transform: translateY(0); transition: opacity .2s ease, transform .2s ease; }
-      .card .foot .pt-delta.neg { color: var(--lose); }
-      .card .foot .pt-delta.pos { color: var(--win); }
+      .card > .pt-delta.show {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+        transition: opacity .22s ease, transform .28s cubic-bezier(.2,1.2,.3,1);
+      }
+      .card > .pt-delta.neg { color: var(--lose); }
+      .card > .pt-delta.pos { color: var(--win); }
+      body.score-fill .score-fill-grid .card > .pt-delta {
+        font-size: clamp(2.8rem, 14vw, 5rem);
+      }
       .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(2.05); }
       .card .foot .pt.pt-up { color: var(--win) !important; transform: scale(2.05); }
       .card .foot .pt.pt-step { animation: ptStep .32s ease; }
@@ -877,12 +889,12 @@
         scoreAnim = null; // só limpa depois de achar os elementos
         const tok = ++scoreAnimTok;
         entries.forEach((e) => {
-          const wrap = e.el.closest(".pt-wrap") || e.el.parentElement;
-          let deltaEl = wrap && wrap.querySelector(".pt-delta");
-          if (wrap && !deltaEl) {
+          const card = e.el.closest(".card");
+          let deltaEl = card && card.querySelector(".pt-delta");
+          if (card && !deltaEl) {
             deltaEl = document.createElement("span");
             deltaEl.className = "pt-delta";
-            wrap.insertBefore(deltaEl, e.el);
+            card.appendChild(deltaEl);
           }
           if (deltaEl) {
             const d = e.to - e.from;
