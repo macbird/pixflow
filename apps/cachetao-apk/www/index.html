@@ -166,13 +166,25 @@
       .card.leader.lead-anim {
         border-color: var(--gold);
       }
-      /* 1 ponto: glow vermelho forte + badge */
-      .card.lastlife-anim {
-        animation: lastlifeHit .7s ease;
+      /* 1 ponto: precisa ganhar do pulseLife contínuo (.card.lastlife) */
+      .card.lastlife.lastlife-anim {
+        animation: lastlifeHit .85s ease;
       }
       @keyframes lastlifeHit {
-        0%, 100% { box-shadow: 0 0 14px rgba(255,107,107,.3); }
-        35% { box-shadow: 0 0 0 3px rgba(255,107,107,.75), 0 0 28px rgba(255,107,107,.55); }
+        0% { box-shadow: 0 0 0 0 rgba(255,107,107,0); border-color: var(--lose); }
+        25% { box-shadow: 0 0 0 4px rgba(255,107,107,.85), 0 0 32px rgba(255,107,107,.65); }
+        50% { box-shadow: 0 0 0 2px rgba(255,107,107,.5), 0 0 18px rgba(255,107,107,.4); }
+        100% { box-shadow: 0 0 14px rgba(255,107,107,.3); }
+      }
+      .card.lastlife-anim .photo {
+        animation: lastlifeShake .55s ease;
+      }
+      @keyframes lastlifeShake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-5px); }
+        40% { transform: translateX(5px); }
+        60% { transform: translateX(-3px); }
+        80% { transform: translateX(3px); }
       }
       /* Campeão */
       .winner-banner.win-anim {
@@ -994,7 +1006,7 @@
         setTimeout(() => { if (tok === scoreAnimTok) badge.classList.remove(popCls); }, ms);
       }
 
-      function runStatusCardFx(anim, tok) {
+      function runOutAndLeaderFx(anim, tok) {
         (anim.out || []).forEach((id) => {
           const card = findCardEl(id);
           bumpCardClass(card, "out-anim", tok, 900);
@@ -1003,10 +1015,20 @@
         (anim.leader || []).forEach((id) => {
           bumpCardClass(findCardEl(id), "lead-anim", tok, 800);
         });
-        (anim.lastlife || []).forEach((id) => {
+      }
+
+      function runLastlifeFx(ids, tok) {
+        (ids || []).forEach((id) => {
           const card = findCardEl(id);
-          bumpCardClass(card, "lastlife-anim", tok, 800);
-          bumpBadge(card, "lastlife-badge-pop", tok, 800);
+          if (!card) return;
+          bumpCardClass(card, "lastlife-anim", tok, 900);
+          const badge = card.querySelector(".badge.l");
+          if (badge) {
+            badge.classList.remove("lastlife-badge-pop");
+            void badge.offsetWidth;
+            badge.classList.add("lastlife-badge-pop");
+            setTimeout(() => { if (tok === scoreAnimTok) badge.classList.remove("lastlife-badge-pop"); }, 900);
+          }
         });
       }
 
@@ -1059,14 +1081,27 @@
         const tok = ++scoreAnimTok;
         const holdMs = 160;
         const deltaHoldMs = 900; // −N permanece no centro
+        const lastlifeIds = anim.lastlife || [];
 
-        runStatusCardFx(anim, tok);
+        runOutAndLeaderFx(anim, tok);
         if (anim.undo) runUndoFx(anim.undoIds, tok);
         if (anim.winBanner) {
           setTimeout(() => { winBannerAnim = false; }, 700);
         }
 
-        if (!entries.length) return;
+        // 1 ponto: se o card também tem −N, espera o delta sumir; senão roda já
+        const lastlifeNow = [];
+        const lastlifeAfterDelta = [];
+        lastlifeIds.forEach((id) => {
+          if (ptsMap[id]) lastlifeAfterDelta.push(id);
+          else lastlifeNow.push(id);
+        });
+        if (lastlifeNow.length) runLastlifeFx(lastlifeNow, tok);
+
+        if (!entries.length) {
+          if (lastlifeAfterDelta.length) runLastlifeFx(lastlifeAfterDelta, tok);
+          return;
+        }
 
         entries.forEach((e) => {
           const card = e.el.closest(".card");
@@ -1105,6 +1140,13 @@
             }
             setTimeout(() => { if (tok === scoreAnimTok) el.classList.remove("pt-tick"); }, 280);
           });
+          // Depois do −N: anima “1 ponto” (treme + glow + badge)
+          if (lastlifeAfterDelta.length) {
+            setTimeout(() => {
+              if (tok !== scoreAnimTok) return;
+              runLastlifeFx(lastlifeAfterDelta, tok);
+            }, deltaHoldMs + 80);
+          }
         };
 
         // Conta inteiro a inteiro (discreto) enquanto o −N domina o card
