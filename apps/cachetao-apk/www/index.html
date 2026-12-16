@@ -1101,7 +1101,6 @@
         else if (modal.type === "options") el.innerHTML = modalOptions();
         else if (modal.type === "handSelect") el.innerHTML = modalHandSelect();
         else if (modal.type === "handWinner") el.innerHTML = modalHandWinner();
-        else if (modal.type === "resumo") el.innerHTML = modalResumo();
         else if (modal.type === "addToGame") el.innerHTML = modalAddToGame();
         else if (modal.type === "editPoints") el.innerHTML = modalEditPoints();
         else if (modal.type === "history") el.innerHTML = modalHistory();
@@ -1303,37 +1302,6 @@
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="back-select" style="flex:1">Voltar</button>
             <button class="btn btn-primary" data-act="apply-hand" ${draft.winnerId ? "" : "disabled"}>Aplicar mão</button>
-          </div>
-        </div></div>`;
-      }
-
-      function modalResumo() {
-        const g = state.game;
-        const last = g.hands[g.hands.length - 1];
-        if (!last) { closeModal(); return ""; }
-        const cards = [...g.participants]
-          .sort((a, b) => b.points - a.points)
-          .map((p) => {
-            const pl = playerById(p.playerId);
-            const before = last.snapshot[p.playerId];
-            let note = "correu", kind = "m";
-            if (last.selected.includes(p.playerId)) {
-              if (last.winnerId === p.playerId) { note = "ganhou"; kind = "g"; }
-              else { note = "perdeu"; kind = "l"; }
-            }
-            const changed = before && before.points !== p.points;
-            const lastlife = !p.eliminated && p.points === 1;
-            return `<div class="card ${kind === "g" ? "win" : ""} ${lastlife ? "lastlife" : ""}">
-              <div class="photo"><span class="badge ${kind === "g" ? "g" : kind === "l" ? "l" : "m"}">${note}</span>${photoHtml(pl)}</div>
-              ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife, eliminated: p.eliminated })}
-            </div>`;
-          }).join("");
-        return `<div class="sheet" style="max-width:560px"><div class="pad">
-          <h3>Resumo da mão ${g.hands.length}</h3>
-          <div class="grid">${cards}</div>
-          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
-            <button class="btn btn-ghost" data-act="undo-close" style="flex:1">Desfazer</button>
-            <button class="btn btn-primary" data-act="close-modal">Fechar</button>
           </div>
         </div></div>`;
       }
@@ -1888,18 +1856,26 @@
             draft.selected.has(id) ? draft.selected.delete(id) : draft.selected.add(id); buzz(6); renderModal(); break;
           }
           case "to-winner": {
-            if (draft.selected.size === 1) { applyHand([...draft.selected], [...draft.selected][0]); modal = { type: "resumo" }; renderModal(); render(); break; }
+            if (draft.selected.size === 1) {
+              const wid = [...draft.selected][0];
+              applyHand([...draft.selected], wid);
+              draft = null; closeModal(); render(); buzz(18);
+              const w = playerById(wid); toast((w && w.name ? w.name : "Vencedor") + " ganhou a mão");
+              break;
+            }
             modal = { type: "handWinner" }; renderModal(); break;
           }
           case "back-select": modal = { type: "handSelect" }; renderModal(); break;
           case "pick-winner": draft.winnerId = id; buzz(6); renderModal(); break;
           case "apply-hand": {
             if (!draft.winnerId) break;
-            applyHand([...draft.selected], draft.winnerId);
-            modal = { type: "resumo" }; renderModal(); render(); buzz(18); break;
+            const wid = draft.winnerId;
+            applyHand([...draft.selected], wid);
+            draft = null; closeModal(); render(); buzz(18);
+            const w = playerById(wid); toast((w && w.name ? w.name : "Vencedor") + " ganhou a mão");
+            break;
           }
           case "undo": undoHand(); break;
-          case "undo-close": closeModal(); undoHand(); break;
           case "reset-game": modal = { type: "reset" }; renderModal(); break;
           case "confirm-reset": {
             if (!state.game) break;
