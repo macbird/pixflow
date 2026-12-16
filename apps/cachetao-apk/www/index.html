@@ -223,9 +223,36 @@
 
       /* Overlay / modal */
       .backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(3,18,13,.62); display: flex; align-items: center; justify-content: center; padding: 16px; }
+      .backdrop.winner-pick { background: rgba(2,10,8,.82); padding: 12px; }
       .sheet { width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
       .sheet h3 { margin: 0 0 12px; font-size: 1.1rem; }
       .sheet .pad { padding: 16px; }
+      .sheet.winner-sheet {
+        max-width: min(640px, 96vw);
+        border-color: rgba(242,193,78,.55);
+        box-shadow: 0 0 0 1px rgba(53,199,122,.22), 0 0 28px rgba(242,193,78,.18), 0 24px 56px rgba(0,0,0,.55);
+        background: linear-gradient(180deg, rgba(242,193,78,.1) 0%, var(--surface-2) 28%);
+      }
+      .sheet.winner-sheet h3.winner-title {
+        margin: 0 0 14px;
+        font-size: clamp(1.35rem, 4.6vw, 1.75rem);
+        font-weight: 800;
+        letter-spacing: -.02em;
+        color: var(--gold);
+        display: flex; align-items: center; gap: 8px;
+      }
+      .sheet.winner-sheet h3.winner-title .ico {
+        display: inline-grid; place-items: center;
+        width: 1.35em; height: 1.35em; border-radius: 50%;
+        background: rgba(53,199,122,.18);
+        border: 1px solid rgba(53,199,122,.45);
+        color: var(--win); font-size: .9em;
+      }
+      .sheet.winner-sheet .btn-primary {
+        background: linear-gradient(180deg, #f2c14e, #d4a017);
+        color: #1a1406;
+        border-color: rgba(242,193,78,.7);
+      }
       .field { margin-bottom: 14px; }
       .field label { display: block; font-size: .78rem; color: var(--dim); margin-bottom: 6px; }
       .field input[type=text], .field input[type=date] { width: 100%; background: var(--surface); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px; font-size: 1rem; outline: none; color-scheme: dark; }
@@ -1069,6 +1096,7 @@
         const keep = same ? (el.querySelector(".sheet") ? el.querySelector(".sheet").scrollTop : 0) : 0;
         if (!el) { el = document.createElement("div"); el.id = "backdrop"; el.className = "backdrop"; document.body.appendChild(el); }
         el.dataset.kind = modal.type;
+        el.classList.toggle("winner-pick", modal.type === "handWinner");
         if (modal.type === "edit") el.innerHTML = modalEdit();
         else if (modal.type === "options") el.innerHTML = modalOptions();
         else if (modal.type === "handSelect") el.innerHTML = modalHandSelect();
@@ -1246,7 +1274,7 @@
           </div>`;
         }).join("");
         return `<div class="sheet" style="max-width:560px"><div class="pad">
-          <h3>Quem vai jogar esta mão?</h3>
+          <h3>Quem joga</h3>
           <div class="grid">${cards}</div>
           <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s). Com 1 ponto é obrigado a jogar e não pode ser desmarcado.</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
@@ -1268,8 +1296,8 @@
             ${footHtml(pl.name, part.points, { playerId: id, lastlife })}
           </div>`;
         }).join("");
-        return `<div class="sheet" style="max-width:560px"><div class="pad">
-          <h3>Quem ganhou a mão?</h3>
+        return `<div class="sheet winner-sheet"><div class="pad">
+          <h3 class="winner-title"><span class="ico" aria-hidden="true">★</span> Quem ganhou?</h3>
           <div class="grid">${cards}</div>
           <div class="callout n">Marque o vencedor — os outros da disputa perdem ${state.config.loseVal}.</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
