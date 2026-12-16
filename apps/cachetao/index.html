@@ -1264,7 +1264,6 @@
             ${reorder
               ? `<button class="btn btn-primary" data-act="toggle-game-reorder">✓ Concluir</button>`
               : `<button class="btn btn-ghost" data-act="to-home" title="Início">⌂</button>
-                 <button class="btn btn-ghost" data-act="undo" title="Desfazer" ${g.hands.length ? "" : "disabled"}>↶</button>
                  ${g.finished || g.participants.length >= GAME_MAX ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
                  ${g.finished || g.participants.length < 2 ? "" : `<button class="btn btn-ghost" data-act="toggle-game-reorder" title="Reordenar">⇅</button>`}
                  ${g.finished
@@ -1688,6 +1687,7 @@
           <h3>Menu</h3>
           <div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
             ${hasHands ? '<button class="btn btn-ghost" data-act="open-history" style="flex:1;justify-content:flex-start">🕑 Histórico de mãos</button>' : ""}
+            ${hasHands ? '<button class="btn btn-ghost" data-act="undo" style="flex:1;justify-content:flex-start">↶ Desfazer última mão</button>' : ""}
             <button class="btn btn-ghost" data-act="open-games" style="flex:1;justify-content:flex-start">📋 Histórico de partidas</button>
             <button class="btn btn-ghost" data-act="open-ranking" style="flex:1;justify-content:flex-start">🏆 Ranking</button>
             ${activeGame && state.game.participants.length < GAME_MAX ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
@@ -2059,7 +2059,7 @@
             const w = playerById(wid); toast((w && w.name ? w.name : "Vencedor") + " ganhou a mão");
             break;
           }
-          case "undo": undoHand(); break;
+          case "undo": closeModal(); undoHand(); toast("Última mão desfeita"); break;
           case "reset-game": modal = { type: "reset" }; renderModal(); break;
           case "confirm-reset": {
             if (!state.game) break;
