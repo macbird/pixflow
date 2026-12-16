@@ -86,7 +86,9 @@
       body.cols3 .check { width: 16px; height: 16px; font-size: .65rem; top: 3px; right: 3px; }
       body.cols3 .add small { font-size: .58rem; }
       .card { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); position: relative; cursor: pointer; }
-      .card .photo { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0d1f18; display: grid; place-items: center; }
+      .card:has(.pt-down),
+      .card:has(.pt-up) { overflow: visible; z-index: 3; }
+      .card .photo { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0d1f18; display: grid; place-items: center; overflow: hidden; }
       .card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .card .ini { font-size: 1.6rem; font-weight: 800; color: #0d1f18; }
       .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; }
@@ -113,23 +115,34 @@
       .card .foot .pt-delta.show { opacity: 1; transform: translateY(0); transition: opacity .2s ease, transform .2s ease; }
       .card .foot .pt-delta.neg { color: var(--lose); }
       .card .foot .pt-delta.pos { color: var(--win); }
-      .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(1.35); }
-      .card .foot .pt.pt-up { color: var(--win) !important; transform: scale(1.35); }
-      .card .foot .pt.pt-step { animation: ptStep .28s ease; }
-      .card .foot .pt.pt-tick { animation: ptTick .5s ease; }
+      .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(2.05); }
+      .card .foot .pt.pt-up { color: var(--win) !important; transform: scale(2.05); }
+      .card .foot .pt.pt-step { animation: ptStep .32s ease; }
+      .card .foot .pt.pt-tick { animation: ptTick .55s ease; }
       body.cols3 .card .foot .pt.pt-down,
-      body.cols3 .card .foot .pt.pt-up { transform: scale(1.45); }
+      body.cols3 .card .foot .pt.pt-up { transform: scale(2.25); }
       body.score-fill .score-fill-grid .card .foot .pt.pt-down,
       body.score-fill .score-fill-grid .card .foot .pt.pt-up {
-        font-size: clamp(1.15rem, 4.2vw, 1.7rem);
+        font-size: clamp(1.35rem, 5.2vw, 2.1rem);
+        transform: scale(2.35);
       }
       @keyframes ptStep {
-        0% { transform: scale(1.55); filter: brightness(1.35); }
-        100% { transform: scale(1.35); filter: none; }
+        0% { transform: scale(2.7); filter: brightness(1.45); }
+        100% { transform: scale(2.05); filter: none; }
+      }
+      body.cols3 .card .foot .pt.pt-step { animation-name: ptStepCols3; }
+      body.score-fill .score-fill-grid .card .foot .pt.pt-step { animation-name: ptStepFill; }
+      @keyframes ptStepCols3 {
+        0% { transform: scale(2.9); filter: brightness(1.45); }
+        100% { transform: scale(2.25); filter: none; }
+      }
+      @keyframes ptStepFill {
+        0% { transform: scale(3); filter: brightness(1.5); }
+        100% { transform: scale(2.35); filter: none; }
       }
       @keyframes ptTick {
-        0% { transform: scale(1.4); }
-        55% { transform: scale(.92); }
+        0% { transform: scale(2.2); }
+        55% { transform: scale(.9); }
         100% { transform: scale(1); }
       }
       .record { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 7px; }
