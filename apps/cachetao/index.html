@@ -258,18 +258,24 @@
       .rank-row .wins { flex: none; text-align: right; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1.15; }
       .rank-row .wins small { display: block; font-size: .68rem; font-weight: 600; color: var(--mute); }
 
-      body.board-only #app { height: 100%; }
+      body.board-only { overflow: hidden; }
+      body.board-only #app { height: 100%; position: relative; overflow: hidden; }
       body.board-only .board-stage {
-        flex: 1; min-height: 0; width: 100%;
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         grid-template-rows: repeat(3, minmax(0, 1fr));
         gap: clamp(5px, 1vw, 10px);
-        padding: calc(var(--st) + 6px) 8px calc(var(--sb) + 6px);
+        padding: 8px;
         align-content: stretch;
         box-sizing: border-box;
-        /* Celular no centro da mesa: conteúdo de cabeça pra baixo p/ quem está do outro lado */
-        transform: rotate(180deg);
+        /* Celular no centro da mesa: grade + fotos/dados girados 90° */
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 100dvh;
+        height: 100dvw;
+        transform: translate(-50%, -50%) rotate(90deg);
+        transform-origin: center center;
       }
       /* Telas bem estreitas: 3×4 para cada vaga ficar mais alta (retrato) */
       @media (max-aspect-ratio: 0.72) {
@@ -358,8 +364,8 @@
         pointer-events: none;
       }
       body.board-only .board-hint {
-        position: fixed; left: 50%; top: calc(var(--st) + 10px);
-        transform: translateX(-50%) rotate(180deg);
+        position: fixed; left: 50%; bottom: calc(var(--sb) + 10px);
+        transform: translateX(-50%) rotate(90deg);
         font-size: .72rem; color: rgba(169,198,183,.55); pointer-events: none; z-index: 30;
         opacity: 0; animation: boardHint 4.2s ease forwards;
       }
