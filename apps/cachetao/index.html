@@ -264,58 +264,92 @@
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         grid-template-rows: repeat(3, minmax(0, 1fr));
-        gap: clamp(6px, 1.2vw, 12px);
-        padding: calc(var(--st) + 8px) 10px calc(var(--sb) + 8px);
+        gap: clamp(5px, 1vw, 10px);
+        padding: calc(var(--st) + 6px) 8px calc(var(--sb) + 6px);
         align-content: stretch;
         box-sizing: border-box;
+        /* Celular no centro da mesa: conteúdo de cabeça pra baixo p/ quem está do outro lado */
+        transform: rotate(180deg);
       }
-      @media (min-aspect-ratio: 1.35) {
+      /* Telas bem estreitas: 3×4 para cada vaga ficar mais alta (retrato) */
+      @media (max-aspect-ratio: 0.72) {
         body.board-only .board-stage {
-          grid-template-columns: repeat(6, minmax(0, 1fr));
-          grid-template-rows: repeat(2, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-rows: repeat(4, minmax(0, 1fr));
         }
       }
       body.board-only .board-stage .card {
         cursor: default; min-height: 0; height: 100%;
-        display: flex; flex-direction: row; align-items: stretch;
-        border-width: 2px; overflow: hidden;
+        position: relative;
+        display: block;
+        border-width: 2px;
+        overflow: hidden;
+        background: #0a1a14;
       }
+      /* Foto retrato preenche o slot; nome/pontos/pips por cima — sem esticar */
       body.board-only .board-stage .card .photo {
-        flex: 0 0 44%; width: 44%; min-width: 0; min-height: 0;
-        aspect-ratio: auto; height: auto; align-self: stretch;
+        position: absolute; inset: 0;
+        width: auto; height: auto;
+        aspect-ratio: auto;
         background: #0a1a14;
       }
       body.board-only .board-stage .card .photo img {
-        width: 100%; height: 100%; object-fit: contain; object-position: center; display: block;
+        width: 100%; height: 100%;
+        object-fit: cover;
+        object-position: center top;
+        display: block;
       }
-      body.board-only .board-stage .card .photo .ini { font-size: clamp(1.1rem, 3.2vw, 2.2rem); }
+      body.board-only .board-stage .card .photo .ini {
+        font-size: clamp(1.4rem, 4.5vw, 2.8rem);
+      }
       body.board-only .board-stage .card .foot {
-        flex: 1 1 auto; min-width: 0; flex-direction: column;
-        justify-content: center; align-items: stretch;
-        padding: clamp(6px, 1.2vw, 12px) clamp(8px, 1.4vw, 14px);
-        gap: 6px;
+        position: absolute; left: 0; right: 0; bottom: 0;
+        z-index: 2;
+        display: flex; flex-direction: row;
+        align-items: flex-end; justify-content: space-between;
+        gap: 4px;
+        padding: clamp(20px, 4vh, 34px) clamp(5px, 1.1vw, 9px) clamp(4px, .9vh, 8px);
+        background: linear-gradient(to top, rgba(6,14,11,.92) 0%, rgba(6,14,11,.72) 55%, rgba(6,14,11,0) 100%);
+        border: 0; box-shadow: none;
       }
-      body.board-only .board-stage .card .foot .meta { gap: 4px; }
+      body.board-only .board-stage .card .foot .meta {
+        flex: 1; min-width: 0; gap: 3px;
+      }
       body.board-only .board-stage .card .foot .nm {
-        font-size: clamp(.75rem, 1.8vw, 1.15rem); font-weight: 700;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        font-size: clamp(.62rem, 1.55vw, .9rem);
+        font-weight: 700;
+        line-height: 1.12;
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        word-break: break-word;
       }
       body.board-only .board-stage .card .foot .pt {
-        font-size: clamp(1.25rem, 3.6vw, 2.4rem); font-weight: 900; letter-spacing: -.02em;
-        align-self: flex-start;
+        font-size: clamp(1.35rem, 4.2vw, 2.35rem);
+        font-weight: 900;
+        letter-spacing: -.02em;
+        line-height: 1;
+        flex: none;
+        text-shadow: 0 1px 3px rgba(0,0,0,.45);
       }
-      body.board-only .board-stage .pip { width: clamp(6px, 1.1vw, 10px); height: clamp(6px, 1.1vw, 10px); }
+      body.board-only .board-stage .pip { width: clamp(6px, 1.1vw, 9px); height: clamp(6px, 1.1vw, 9px); }
       body.board-only .board-stage .record { gap: 3px; }
       body.board-only .board-stage .card.out { opacity: .42; }
       body.board-only .board-stage .card.leader {
         border-color: var(--gold);
-        box-shadow: 0 0 0 1px rgba(242,193,78,.35), 0 12px 28px rgba(0,0,0,.28);
+        box-shadow: 0 0 0 1px rgba(242,193,78,.35), 0 10px 24px rgba(0,0,0,.28);
       }
-      body.board-only .board-stage .card.leader .foot { background: rgba(242,193,78,.16); }
+      body.board-only .board-stage .card.leader .foot {
+        background: linear-gradient(to top, rgba(40,28,6,.95) 0%, rgba(40,28,6,.7) 55%, rgba(40,28,6,0) 100%);
+      }
       body.board-only .board-stage .badge.star {
         font-size: clamp(.52rem, 1.2vw, .72rem);
         padding: 3px 7px;
         top: 6px; left: 6px;
+        z-index: 3;
       }
       body.board-only .board-stage .card.board-slot-empty {
         background: transparent;
@@ -324,7 +358,8 @@
         pointer-events: none;
       }
       body.board-only .board-hint {
-        position: fixed; left: 50%; bottom: calc(var(--sb) + 10px); transform: translateX(-50%);
+        position: fixed; left: 50%; top: calc(var(--st) + 10px);
+        transform: translateX(-50%) rotate(180deg);
         font-size: .72rem; color: rgba(169,198,183,.55); pointer-events: none; z-index: 30;
         opacity: 0; animation: boardHint 4.2s ease forwards;
       }
