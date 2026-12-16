@@ -92,23 +92,44 @@
       .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; }
       .card .foot .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
       .card .foot .nm { font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .card .foot .pt-wrap {
+        position: relative; flex: none;
+        display: inline-flex; flex-direction: column; align-items: flex-end;
+        min-width: 2.2ch;
+      }
       .card .foot .pt {
         font-size: 1.05rem; font-weight: 800; color: var(--gold); flex: none;
         font-variant-numeric: tabular-nums;
         transition: transform .15s ease, color .15s ease;
         display: inline-block; min-width: 1.35ch; text-align: right;
+        line-height: 1;
       }
-      .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(1.22); }
-      .card .foot .pt.pt-up { color: var(--win) !important; transform: scale(1.22); }
-      .card .foot .pt.pt-step { animation: ptStep .2s ease; }
-      .card .foot .pt.pt-tick { animation: ptTick .42s ease; }
+      .card .foot .pt-delta {
+        position: absolute; right: 0; bottom: calc(100% + 1px);
+        font-size: .72rem; font-weight: 800; line-height: 1;
+        opacity: 0; transform: translateY(6px);
+        pointer-events: none; white-space: nowrap;
+      }
+      .card .foot .pt-delta.show { opacity: 1; transform: translateY(0); transition: opacity .2s ease, transform .2s ease; }
+      .card .foot .pt-delta.neg { color: var(--lose); }
+      .card .foot .pt-delta.pos { color: var(--win); }
+      .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(1.35); }
+      .card .foot .pt.pt-up { color: var(--win) !important; transform: scale(1.35); }
+      .card .foot .pt.pt-step { animation: ptStep .28s ease; }
+      .card .foot .pt.pt-tick { animation: ptTick .5s ease; }
+      body.cols3 .card .foot .pt.pt-down,
+      body.cols3 .card .foot .pt.pt-up { transform: scale(1.45); }
+      body.score-fill .score-fill-grid .card .foot .pt.pt-down,
+      body.score-fill .score-fill-grid .card .foot .pt.pt-up {
+        font-size: clamp(1.15rem, 4.2vw, 1.7rem);
+      }
       @keyframes ptStep {
-        0% { transform: scale(1.34); filter: brightness(1.25); }
-        100% { transform: scale(1.22); filter: none; }
+        0% { transform: scale(1.55); filter: brightness(1.35); }
+        100% { transform: scale(1.35); filter: none; }
       }
       @keyframes ptTick {
-        0% { transform: scale(1.28); }
-        55% { transform: scale(.94); }
+        0% { transform: scale(1.4); }
+        55% { transform: scale(.92); }
         100% { transform: scale(1); }
       }
       .record { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 7px; }
@@ -810,40 +831,78 @@
         save(); render();
       }
 
-      function runScoreAnim() {
+      function findPtEl(playerId) {
+        const nodes = document.querySelectorAll(".pt[data-ptid]");
+        for (let i = 0; i < nodes.length; i++) {
+          if (nodes[i].getAttribute("data-ptid") === playerId) return nodes[i];
+        }
+        return null;
+      }
+
+      function runScoreAnim(retry) {
         if (!scoreAnim) return;
         const anim = scoreAnim;
-        scoreAnim = null;
-        const tok = ++scoreAnimTok;
-        const entries = Object.entries(anim).map(([id, step]) => {
-          const el = document.querySelector(`.pt[data-ptid="${CSS.escape(id)}"]`);
+        // Liga TODOS os jogadores que mudaram (sem CSS.escape — quebra em WebViews antigos)
+        const entries = Object.keys(anim).map((id) => {
+          const step = anim[id];
+          const el = findPtEl(id);
           if (!el) return null;
           const from = Number(step.from);
           const to = Number(step.to);
           if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return null;
-          el.textContent = String(from);
-          el.classList.remove("pt-tick", "pt-up", "pt-down", "pt-step");
-          el.classList.add(to < from ? "pt-down" : "pt-up");
-          return { el, from, to, dir: to < from ? -1 : 1, steps: Math.abs(to - from) };
+          return { id, el, from, to, dir: to < from ? -1 : 1, steps: Math.abs(to - from) };
         }).filter(Boolean);
-        if (!entries.length) return;
 
-        const holdMs = 220; // mostra o valor antigo antes de contar
-        const stepMs = (steps) => Math.max(180, Math.min(260, Math.round(780 / Math.max(1, steps))));
+        const expected = Object.keys(anim).filter((id) => Number(anim[id].from) !== Number(anim[id].to)).length;
+        if (entries.length < expected) {
+          // Alguns cards ainda não montaram — tenta de novo (sem consumir scoreAnim)
+          if ((retry || 0) < 8) requestAnimationFrame(() => runScoreAnim((retry || 0) + 1));
+          else scoreAnim = null;
+          return;
+        }
+
+        scoreAnim = null; // só limpa depois de achar os elementos
+        const tok = ++scoreAnimTok;
+        entries.forEach((e) => {
+          const wrap = e.el.closest(".pt-wrap") || e.el.parentElement;
+          let deltaEl = wrap && wrap.querySelector(".pt-delta");
+          if (wrap && !deltaEl) {
+            deltaEl = document.createElement("span");
+            deltaEl.className = "pt-delta";
+            wrap.insertBefore(deltaEl, e.el);
+          }
+          if (deltaEl) {
+            const d = e.to - e.from;
+            deltaEl.textContent = (d > 0 ? "+" : "−") + Math.abs(d);
+            deltaEl.className = "pt-delta " + (d < 0 ? "neg" : "pos");
+            void deltaEl.offsetWidth;
+            deltaEl.classList.add("show");
+          }
+          e.deltaEl = deltaEl;
+          e.el.textContent = String(e.from);
+          e.el.classList.remove("pt-tick", "pt-up", "pt-down", "pt-step");
+          e.el.classList.add(e.to < e.from ? "pt-down" : "pt-up");
+        });
+
+        const holdMs = 480; // valor antigo bem visível
         const maxSteps = Math.max(...entries.map((e) => e.steps), 1);
-        const perStep = stepMs(maxSteps);
+        const perStep = Math.max(280, Math.min(420, Math.round(1100 / maxSteps)));
 
         const finish = () => {
           if (tok !== scoreAnimTok) return;
-          entries.forEach(({ el, to }) => {
+          entries.forEach(({ el, deltaEl, to }) => {
             el.textContent = String(to);
             el.classList.remove("pt-up", "pt-down", "pt-step");
             el.classList.add("pt-tick");
-            setTimeout(() => { if (tok === scoreAnimTok) el.classList.remove("pt-tick"); }, 420);
+            if (deltaEl) {
+              setTimeout(() => { if (tok === scoreAnimTok) deltaEl.classList.remove("show"); }, 280);
+              setTimeout(() => { if (deltaEl.parentNode) deltaEl.remove(); }, 700);
+            }
+            setTimeout(() => { if (tok === scoreAnimTok) el.classList.remove("pt-tick"); }, 520);
           });
         };
 
-        // Conta inteiro a inteiro: 10 → 9 → 8 (visível)
+        // Conta inteiro a inteiro em TODOS os cards: 10 → 9 → 8
         setTimeout(() => {
           if (tok !== scoreAnimTok) return;
           let step = 0;
@@ -851,14 +910,14 @@
             if (tok !== scoreAnimTok) return;
             step += 1;
             entries.forEach((e) => {
-              const next = e.from + e.dir * Math.min(step, e.steps);
-              e.el.textContent = String(next);
+              if (step > e.steps) return;
+              e.el.textContent = String(e.from + e.dir * step);
               e.el.classList.remove("pt-step");
               void e.el.offsetWidth;
               e.el.classList.add("pt-step");
             });
             if (step < maxSteps) setTimeout(advance, perStep);
-            else setTimeout(finish, 40);
+            else setTimeout(finish, 60);
           };
           advance();
         }, holdMs);
@@ -899,7 +958,10 @@
         else renderScore();
         state._focusId = null;
         if (modal) renderModal();
-        if (s === "score" && scoreAnim) requestAnimationFrame(runScoreAnim);
+        if (s === "score" && scoreAnim) {
+          // Dois frames: garante que o DOM do placar já pintou (mobile/WebView)
+          requestAnimationFrame(() => requestAnimationFrame(runScoreAnim));
+        }
         const sc = document.querySelector("#app .scroll");
         if (!sc) return;
         if (filterSel) {
@@ -1108,7 +1170,7 @@
         const anim = o.playerId && scoreAnim && scoreAnim[o.playerId];
         const shown = anim ? anim.from : points;
         const ptId = o.playerId ? ` data-ptid="${esc(o.playerId)}"` : "";
-        return `<div class="foot"><div class="meta"><span class="nm">${esc(name)}</span>${rec}</div><span class="${ptCls}"${ptId}${ptStyle}>${shown}</span></div>`;
+        return `<div class="foot"><div class="meta"><span class="nm">${esc(name)}</span>${rec}</div><span class="pt-wrap"><span class="${ptCls}"${ptId}${ptStyle}>${shown}</span></span></div>`;
       }
 
       function renderScore() {
