@@ -92,7 +92,20 @@
       .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; }
       .card .foot .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
       .card .foot .nm { font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .card .foot .pt { font-size: 1.05rem; font-weight: 800; color: var(--gold); flex: none; font-variant-numeric: tabular-nums; }
+      .card .foot .pt {
+        font-size: 1.05rem; font-weight: 800; color: var(--gold); flex: none;
+        font-variant-numeric: tabular-nums;
+        transition: transform .2s ease, color .2s ease;
+        display: inline-block; min-width: 1.2ch; text-align: right;
+      }
+      .card .foot .pt.pt-down { color: var(--lose) !important; transform: scale(1.18); }
+      .card .foot .pt.pt-up { color: var(--win) !important; transform: scale(1.18); }
+      .card .foot .pt.pt-tick { animation: ptTick .38s ease; }
+      @keyframes ptTick {
+        0% { transform: scale(1.22); }
+        55% { transform: scale(.96); }
+        100% { transform: scale(1); }
+      }
       .record { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 7px; }
       .pip { width: 7px; height: 7px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
       .pip.w { background: #5aa9e6; }
@@ -471,6 +484,8 @@
       let state = DEFAULT();
       let modal = null; // { type, ... }
       let draft = null; // hand draft { selected:Set, winnerId }
+      let scoreAnim = null; // { [playerId]: { from, to } } — anima pontos no placar
+      let scoreAnimRaf = 0;
 
       /* ---------------- IndexedDB (fallback localStorage) ---------------- */
       function openDB() {
@@ -722,10 +737,26 @@
         save(); render();
       }
 
+      function queueScoreAnim(beforeMap) {
+        const g = state.game;
+        if (!g || !beforeMap) return;
+        const next = {};
+        g.participants.forEach((p) => {
+          const from = beforeMap[p.playerId];
+          if (from == null || from === p.points) return;
+          next[p.playerId] = { from, to: p.points };
+        });
+        scoreAnim = Object.keys(next).length ? next : null;
+      }
+
       function applyHand(selectedIds, winnerId) {
         const g = state.game;
         const snapshot = {};
-        g.participants.forEach((p) => (snapshot[p.playerId] = { points: p.points, eliminated: p.eliminated }));
+        const beforePts = {};
+        g.participants.forEach((p) => {
+          snapshot[p.playerId] = { points: p.points, eliminated: p.eliminated };
+          beforePts[p.playerId] = p.points;
+        });
         g.participants.forEach((p) => {
           if (p.eliminated) return;
           let delta;
@@ -743,6 +774,7 @@
           g.winnerId = alive[0] ? alive[0].playerId : null;
           rememberTable(g.participants.map((p) => p.playerId));
         }
+        queueScoreAnim(beforePts);
         syncArchive(g);
         save();
       }
@@ -753,6 +785,8 @@
         const last = g.hands.pop();
         const start = state.config.startingPoints;
         const run = state.config.runVal;
+        const beforePts = {};
+        g.participants.forEach((p) => { beforePts[p.playerId] = p.points; });
         g.participants.forEach((p) => {
           const s = last.snapshot[p.playerId];
           if (s) {
@@ -766,8 +800,46 @@
           }
         });
         g.finished = false; g.winnerId = null;
+        queueScoreAnim(beforePts);
         syncArchive(g);
         save(); render();
+      }
+
+      function runScoreAnim() {
+        if (!scoreAnim) return;
+        const anim = scoreAnim;
+        scoreAnim = null;
+        if (scoreAnimRaf) cancelAnimationFrame(scoreAnimRaf);
+        const entries = Object.entries(anim).map(([id, step]) => {
+          const el = document.querySelector(`.pt[data-ptid="${CSS.escape(id)}"]`);
+          if (!el) return null;
+          el.textContent = String(step.from);
+          el.classList.remove("pt-tick", "pt-up", "pt-down");
+          el.classList.add(step.to < step.from ? "pt-down" : "pt-up");
+          return { el, from: step.from, to: step.to };
+        }).filter(Boolean);
+        if (!entries.length) return;
+        const start = performance.now();
+        const dur = 520;
+        const tick = (now) => {
+          const p = Math.min(1, (now - start) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          entries.forEach(({ el, from, to }) => {
+            el.textContent = String(Math.round(from + (to - from) * eased));
+          });
+          if (p < 1) {
+            scoreAnimRaf = requestAnimationFrame(tick);
+          } else {
+            scoreAnimRaf = 0;
+            entries.forEach(({ el, to }) => {
+              el.textContent = String(to);
+              el.classList.remove("pt-up", "pt-down");
+              el.classList.add("pt-tick");
+              setTimeout(() => el.classList.remove("pt-tick"), 380);
+            });
+          }
+        };
+        scoreAnimRaf = requestAnimationFrame(tick);
       }
 
       /* ---------------- Render ---------------- */
@@ -805,6 +877,7 @@
         else renderScore();
         state._focusId = null;
         if (modal) renderModal();
+        if (s === "score" && scoreAnim) requestAnimationFrame(runScoreAnim);
         const sc = document.querySelector("#app .scroll");
         if (!sc) return;
         if (filterSel) {
@@ -1010,7 +1083,10 @@
         const ptCls = "pt" + (o.lastlife ? " one" : "");
         const ptStyle = o.eliminated ? ' style="color:var(--lose)"' : "";
         const rec = o.playerId ? recordHtml(o.playerId) : "";
-        return `<div class="foot"><div class="meta"><span class="nm">${esc(name)}</span>${rec}</div><span class="${ptCls}"${ptStyle}>${points}</span></div>`;
+        const anim = o.playerId && scoreAnim && scoreAnim[o.playerId];
+        const shown = anim ? anim.from : points;
+        const ptId = o.playerId ? ` data-ptid="${esc(o.playerId)}"` : "";
+        return `<div class="foot"><div class="meta"><span class="nm">${esc(name)}</span>${rec}</div><span class="${ptCls}"${ptId}${ptStyle}>${shown}</span></div>`;
       }
 
       function renderScore() {
