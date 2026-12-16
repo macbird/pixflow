@@ -166,10 +166,6 @@
       .card.leader.lead-anim {
         border-color: var(--gold);
       }
-      /* 1 ponto: precisa ganhar do pulseLife contínuo (.card.lastlife) */
-      .card.lastlife.lastlife-anim {
-        animation: lastlifeHit .85s ease;
-      }
       @keyframes lastlifeHit {
         0% { box-shadow: 0 0 0 0 rgba(255,107,107,0); border-color: var(--lose); }
         25% { box-shadow: 0 0 0 4px rgba(255,107,107,.85), 0 0 32px rgba(255,107,107,.65); }
@@ -285,8 +281,43 @@
       .card.lastlife .foot { background: rgba(255,107,107,.14); }
       .pt.one { color: var(--lose) !important; font-size: 1.15rem; }
       .badge.star { color: var(--gold); border-color: rgba(242,193,78,.6); }
-      @keyframes pulseLife { 0%,100% { box-shadow: 0 0 10px rgba(255,107,107,.25); } 50% { box-shadow: 0 0 18px rgba(255,107,107,.55); } }
-      .card.lastlife { animation: pulseLife 1.6s ease-in-out infinite; }
+      /* 1 vida: pulso constante bem visível (só glow — sem scale, pra não atrapalhar toque) */
+      @keyframes pulseLife {
+        0%, 100% {
+          box-shadow: 0 0 0 1px rgba(255,107,107,.4), 0 0 14px rgba(255,107,107,.35);
+          border-color: rgba(255,107,107,.8);
+        }
+        50% {
+          box-shadow: 0 0 0 4px rgba(255,107,107,.75), 0 0 30px rgba(255,107,107,.7);
+          border-color: var(--lose);
+        }
+      }
+      .card.lastlife {
+        animation: pulseLife 1.2s ease-in-out infinite;
+      }
+      .card.lastlife .badge.l {
+        animation: pulseLifeBadge 1.2s ease-in-out infinite;
+      }
+      @keyframes pulseLifeBadge {
+        0%, 100% { filter: brightness(1); box-shadow: 0 0 0 rgba(255,107,107,0); }
+        50% { filter: brightness(1.25); box-shadow: 0 0 12px rgba(255,107,107,.6); }
+      }
+      /* Hit de entrada não pode matar o pulso contínuo depois */
+      .card.lastlife.lastlife-anim {
+        animation: lastlifeHit .85s ease, pulseLife 1.25s ease-in-out .85s infinite;
+      }
+      #confetti-layer {
+        position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden;
+      }
+      .confetti-bit {
+        position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px;
+        opacity: .95;
+        animation: confettiFall linear forwards;
+      }
+      @keyframes confettiFall {
+        0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+        100% { transform: translate3d(var(--dx), 110vh, 0) rotate(var(--rot)); opacity: .15; }
+      }
 
       .badge { position: absolute; top: 6px; left: 6px; font-size: .58rem; font-weight: 800; letter-spacing: .4px; padding: 2px 7px; border-radius: 7px; background: rgba(6,24,18,.82); border: 1px solid var(--line); text-transform: uppercase; }
       .badge.g { color: var(--gold); border-color: rgba(242,193,78,.6); }
@@ -1052,6 +1083,42 @@
         setTimeout(() => card.classList.remove("join-anim"), 600);
       }
 
+      function fireConfetti() {
+        let layer = document.getElementById("confetti-layer");
+        if (!layer) {
+          layer = document.createElement("div");
+          layer.id = "confetti-layer";
+          document.body.appendChild(layer);
+        }
+        layer.innerHTML = "";
+        const colors = ["#f2c14e", "#35c77a", "#ff6b6b", "#5aa9e6", "#fff", "#e86a92", "#b79cff"];
+        const n = 72;
+        for (let i = 0; i < n; i++) {
+          const bit = document.createElement("span");
+          bit.className = "confetti-bit";
+          const left = Math.random() * 100;
+          const dx = (Math.random() * 80 - 40) + "vw";
+          const rot = (Math.random() * 720 - 360) + "deg";
+          const dur = (1.6 + Math.random() * 1.6) + "s";
+          const delay = (Math.random() * 0.45) + "s";
+          const w = 6 + Math.floor(Math.random() * 7);
+          const h = 8 + Math.floor(Math.random() * 10);
+          bit.style.left = left + "%";
+          bit.style.width = w + "px";
+          bit.style.height = h + "px";
+          bit.style.background = colors[i % colors.length];
+          bit.style.setProperty("--dx", dx);
+          bit.style.setProperty("--rot", rot);
+          bit.style.animationDuration = dur;
+          bit.style.animationDelay = delay;
+          if (Math.random() > 0.55) bit.style.borderRadius = "50%";
+          layer.appendChild(bit);
+        }
+        clearTimeout(fireConfetti._t);
+        fireConfetti._t = setTimeout(() => { if (layer) layer.innerHTML = ""; }, 4200);
+        try { if (navigator.vibrate) navigator.vibrate([18, 40, 18]); } catch {}
+      }
+
       function runScoreAnim(retry) {
         if (!scoreAnim) return;
         const anim = scoreAnim;
@@ -1086,6 +1153,7 @@
         runOutAndLeaderFx(anim, tok);
         if (anim.undo) runUndoFx(anim.undoIds, tok);
         if (anim.winBanner) {
+          fireConfetti();
           setTimeout(() => { winBannerAnim = false; }, 700);
         }
 
@@ -2169,13 +2237,15 @@
             const g = state.game;
             const p = g && g.participants.find((x) => x.playerId === modal.id);
             if (p) {
-              const { beforePts, beforeLeaders, beforeElim } = captureAnimBefore();
+              const { beforePts, beforeLeaders, beforeElim, beforeFinished } = captureAnimBefore();
               p.points = modal.points;
               p.eliminated = modal.points <= 0;
               const alive = participantsAlive();
               if (alive.length <= 1 && g.participants.length > 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; }
               else { g.finished = false; g.winnerId = null; }
-              queueScoreAnim(beforePts, beforeLeaders, beforeElim);
+              queueScoreAnim(beforePts, beforeLeaders, beforeElim, {
+                winBanner: !beforeFinished && !!g.finished,
+              });
               syncArchive(g);
             }
             closeModal(); save(); render(); break;
