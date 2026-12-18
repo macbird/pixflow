@@ -711,7 +711,7 @@
       const GAME_MAX = 12;
       const DEFAULT = () => ({
         roster: [],
-        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true, sound: true, voiceURI: "" },
+        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true, sound: true, tts: true, voiceURI: "" },
         game: null,
         games: [],
         lastTable: null,
@@ -726,6 +726,8 @@
         c.scoreFill = !!c.scoreFill;
         if (c.sound == null) c.sound = true;
         c.sound = !!c.sound;
+        if (c.tts == null) c.tts = c.sound !== false;
+        c.tts = !!c.tts;
         if (c.voiceURI == null) c.voiceURI = "";
         c.voiceURI = String(c.voiceURI || "");
         delete c.cols3;
@@ -804,6 +806,7 @@
         return audioCtx;
       }
       function soundOn() { return !!(state.config && state.config.sound); }
+      function ttsOn() { return !!(state.config && state.config.tts); }
       function tone(ctx, freq, t0, dur, type, gain) {
         const o = ctx.createOscillator();
         const g = ctx.createGain();
@@ -897,7 +900,7 @@
         }
       }
       function speak(text, opts) {
-        if (!soundOn() || !text) return;
+        if (!ttsOn() || !text) return;
         speakQ.push({ text: String(text), opts: opts || {} });
         drainSpeak();
       }
@@ -927,10 +930,10 @@
         const list = (ids || []).filter(Boolean);
         if (!list.length) return;
         if (list.length === 1) {
-          speak(playerSpeakName(list[0], "Jogador") + " está com um ponto. Obrigado na próxima mão.");
+          speak(playerSpeakName(list[0], "Jogador") + " está cureh!");
         } else {
           const names = list.map((id) => playerSpeakName(id, "Jogador")).join(", ");
-          speak("Com um ponto, obrigados na próxima mão: " + names + ".");
+          speak("Cureh: " + names + ".");
         }
       }
       function pointsPhrase(n) {
@@ -943,8 +946,8 @@
           toast("Sem placar pra cantar");
           return;
         }
-        if (!soundOn()) {
-          toast("Ligue os sons em Opções");
+        if (!ttsOn()) {
+          toast("Ligue o TTS em Opções");
           return;
         }
         stopSpeak();
@@ -957,6 +960,7 @@
         ordered.forEach((p) => {
           const name = playerSpeakName(p.playerId, "Jogador");
           if (p.eliminated) speak(name + " está fora.");
+          else if (p.points === 1) speak(name + " está cureh, 1 ponto.");
           else speak(name + ", " + pointsPhrase(p.points) + ".");
         });
       }
@@ -1857,7 +1861,7 @@
           const cls = p.eliminated ? "out" : lastlife ? "lastlife" : leader ? "leader win" : "";
           const badge = p.eliminated
             ? '<span class="badge l">fora</span>'
-            : lastlife ? '<span class="badge l">1 ponto</span>'
+            : lastlife ? '<span class="badge l">cureh</span>'
             : leader ? `<span class="badge star">${leaderLabel}</span>` : "";
           return `<div class="card ${cls}" ${editable ? `data-edit-id="${esc(p.playerId)}"` : ""}>
             <div class="photo">${badge}${photoHtml(pl)}</div>
@@ -2166,8 +2170,11 @@
           <div class="row-opts"><span class="lab">Sons</span>
             <div class="toggle ${c.sound ? "on" : ""}" data-act="toggle-sound"><div class="k"></div></div>
           </div>
-          ${c.sound ? voiceOptionsHtml() : ""}
-          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas). Sons: toque, eliminação, vitória, cures (1 ponto) e fala do placar.</div>
+          <div class="row-opts"><span class="lab">TTS (fala)</span>
+            <div class="toggle ${c.tts ? "on" : ""}" data-act="toggle-tts"><div class="k"></div></div>
+          </div>
+          ${c.tts ? voiceOptionsHtml() : ""}
+          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas). Sons = efeitos; TTS = fala (vencedor, fora, cureh, placar).</div>
           <div class="rules" style="margin-top:8px"><span class="k win">Ganhou</span> mantém · <span class="k run">Correu</span> −${c.runVal} · <span class="k lose">Perdeu</span> −${c.loseVal}</div>`;
         return pageShell("Opções", body);
       }
@@ -2179,7 +2186,7 @@
           const on = sel.has(p.playerId);
           const lastlife = p.points === 1;
           const badge = lastlife
-            ? '<span class="badge l">obrigado</span><span class="check">✓</span>'
+            ? '<span class="badge l">cureh</span><span class="check">✓</span>'
             : on
             ? '<span class="badge w">joga</span><span class="check">✓</span>'
             : `<span class="badge m">corre −${state.config.runVal}</span>`;
@@ -2191,7 +2198,7 @@
         return `<div class="sheet" style="max-width:560px"><div class="pad">
           <h3>Quem joga</h3>
           <div class="grid">${cards}</div>
-          <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s). Com 1 ponto é obrigado a jogar e não pode ser desmarcado.</div>
+          <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s). Quem está cureh (1 ponto) é obrigado a jogar e não pode ser desmarcado.</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
             <button class="btn btn-primary" data-act="to-winner" ${sel.size >= 1 ? "" : "disabled"}>Continuar</button>
@@ -2761,14 +2768,21 @@
           case "toggle-score-fill": state.config.scoreFill = !state.config.scoreFill; save(); render(); break;
           case "toggle-sound": {
             state.config.sound = !state.config.sound;
-            if (!state.config.sound) stopSpeak();
             save();
             renderModal();
             if (state.config.sound) { ensureAudio(); sfx("tap"); }
             break;
           }
+          case "toggle-tts": {
+            state.config.tts = !state.config.tts;
+            if (!state.config.tts) stopSpeak();
+            save();
+            renderModal();
+            if (state.config.tts) { stopSpeak(); speak("TTS ligado."); }
+            break;
+          }
           case "preview-voice": {
-            if (!state.config.sound) { toast("Ligue os sons pra ouvir a voz"); break; }
+            if (!state.config.tts) { toast("Ligue o TTS pra ouvir a voz"); break; }
             stopSpeak();
             speak("Cachetão. Assim fica a voz escolhida.");
             break;
@@ -2794,7 +2808,7 @@
           }
           case "toggle-play": {
             const part = state.game && state.game.participants.find((p) => p.playerId === id);
-            if (part && part.points === 1) { draft.selected.add(id); toast("Com 1 ponto é obrigado a jogar"); break; }
+            if (part && part.points === 1) { draft.selected.add(id); toast("Cureh: obrigado a jogar"); break; }
             draft.selected.has(id) ? draft.selected.delete(id) : draft.selected.add(id); buzz(6); renderModal(); break;
           }
           case "to-winner": {
@@ -2927,7 +2941,7 @@
       try {
         if (window.speechSynthesis) {
           speechSynthesis.addEventListener("voiceschanged", () => {
-            if (modal && modal.type === "options" && state.config.sound) renderModal();
+            if (modal && modal.type === "options" && state.config.tts) renderModal();
           });
           // força carga da lista em alguns WebViews
           speechSynthesis.getVoices();
