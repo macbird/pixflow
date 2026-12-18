@@ -491,22 +491,49 @@
       .rules .k.win { color: var(--win); } .rules .k.run { color: var(--gold); } .rules .k.lose { color: var(--lose); }
 
       /* Tela inicial */
-      .home-hero { text-align: center; padding: 18px 8px 8px; }
-      .home-hero .mark { width: 72px; height: 72px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(160deg, #f2c14e, #cf9d2c); box-shadow: 0 12px 28px rgba(0,0,0,.28); }
-      .home-hero .mark svg { width: 48px; height: 48px; }
-      .home-hero h2 { margin: 0; font-size: 1.7rem; letter-spacing: .2px; }
-      .home-hero p { margin: 6px 0 0; color: var(--dim); font-size: .9rem; }
-      .home-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 18px; }
-      @media (min-width: 520px) { .home-grid { grid-template-columns: 1fr 1fr; } }
-      .hcard { appearance: none; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); color: var(--text); border-radius: 16px; padding: 16px; text-align: left; cursor: pointer; display: flex; gap: 12px; align-items: center; min-height: 92px; width: 100%; }
+      .home-scroll {
+        display: flex; flex-direction: column; gap: 8px;
+        overflow: hidden; min-height: 0; height: 100%;
+        padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      }
+      .home-hero { text-align: center; padding: 8px 6px 2px; flex: none; }
+      .home-hero .mark {
+        width: 52px; height: 52px; margin: 0 auto 8px; border-radius: 14px;
+        display: grid; place-items: center;
+        background: linear-gradient(160deg, #f2c14e, #cf9d2c);
+        box-shadow: 0 10px 22px rgba(0,0,0,.28);
+      }
+      .home-hero .mark svg { width: 34px; height: 34px; }
+      .home-hero h2 { margin: 0; font-size: 1.35rem; letter-spacing: .2px; }
+      .home-hero p { margin: 4px 0 0; color: var(--dim); font-size: .8rem; }
+      .home-grid {
+        flex: 1 1 auto; min-height: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-auto-rows: 1fr;
+        gap: 8px;
+        align-content: stretch;
+      }
+      .hcard {
+        appearance: none; border: 1px solid var(--line);
+        background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+        color: var(--text); border-radius: 14px; padding: 12px;
+        text-align: left; cursor: pointer;
+        display: flex; flex-direction: column; gap: 8px; align-items: flex-start; justify-content: center;
+        min-height: 0; height: 100%; width: 100%; box-sizing: border-box;
+      }
       .hcard:active { transform: scale(.985); }
       .hcard:disabled { opacity: .45; cursor: default; }
-      .hcard .ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.35rem; flex: none; background: rgba(242,193,78,.16); border: 1px solid rgba(242,193,78,.35); }
+      .hcard .ic {
+        width: 38px; height: 38px; border-radius: 10px;
+        display: grid; place-items: center; font-size: 1.15rem; flex: none;
+        background: rgba(242,193,78,.16); border: 1px solid rgba(242,193,78,.35);
+      }
       .hcard.primary .ic { background: rgba(53,199,122,.18); border-color: rgba(53,199,122,.4); }
       .hcard.muted-card { opacity: .72; }
-      .hcard .tx { min-width: 0; }
-      .hcard .tx b { display: block; font-size: 1.05rem; }
-      .hcard .tx span { display: block; margin-top: 3px; color: var(--dim); font-size: .78rem; line-height: 1.35; }
+      .hcard .tx { min-width: 0; width: 100%; }
+      .hcard .tx b { display: block; font-size: .95rem; line-height: 1.2; }
+      .hcard .tx span { display: block; margin-top: 3px; color: var(--dim); font-size: .72rem; line-height: 1.3; }
 
       .filter-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
       .filter-bar input {
@@ -1357,19 +1384,19 @@
         const games = (state.games || []).length;
         app.innerHTML = `
           ${topbar({ title: "Cachetão", sub: "Início", right: `<button class="iconbtn" data-act="open-options">⚙</button><button class="iconbtn" data-act="menu">⋯</button>` })}
-          <div class="scroll">
+          <div class="scroll home-scroll">
             <div class="home-hero">
               <div class="mark">${LOGO}</div>
               <h2>Cachetão</h2>
               <p>Placar da mesa · ${n} ${n === 1 ? "jogador" : "jogadores"} no elenco</p>
             </div>
             <div class="home-grid">
-              ${active ? `<button class="hcard primary" data-act="resume-game"><span class="ic">▶</span><span class="tx"><b>Continuar partida</b><span>Voltar ao placar em andamento</span></span></button>` : ""}
-              <button class="hcard ${active ? "" : "primary"}" data-act="to-newgame" ${ready ? "" : "disabled"} style="${ready ? "" : "opacity:.5"}"><span class="ic">♠</span><span class="tx"><b>Nova partida</b><span>${ready ? "Escolher quem entra na mesa" : "Cadastre ao menos 2 jogadores"}</span></span></button>
-              <button class="hcard" data-act="home-add-player"><span class="ic">＋</span><span class="tx"><b>Adicionar jogador</b><span>Foto e nome no elenco</span></span></button>
-              <button class="hcard" data-act="open-games"><span class="ic">📋</span><span class="tx"><b>Histórico</b><span>${games ? games + (games === 1 ? " partida" : " partidas") + " registradas" : "Partidas e mãos anteriores"}</span></span></button>
-              <button class="hcard" data-act="open-ranking"><span class="ic">🏆</span><span class="tx"><b>Ranking</b><span>Vitórias nas partidas finalizadas</span></span></button>
-              <button class="hcard" data-act="to-roster"><span class="ic">👥</span><span class="tx"><b>Elenco</b><span>Editar, reordenar e gerenciar jogadores</span></span></button>
+              ${active ? `<button class="hcard primary" data-act="resume-game"><span class="ic">▶</span><span class="tx"><b>Continuar partida</b><span>Voltar ao placar</span></span></button>` : ""}
+              <button class="hcard ${active ? "" : "primary"}" data-act="to-newgame" ${ready ? "" : "disabled"} style="${ready ? "" : "opacity:.5"}"><span class="ic">♠</span><span class="tx"><b>Nova partida</b><span>${ready ? "Montar a mesa" : "Cadastre 2+ jogadores"}</span></span></button>
+              <button class="hcard" data-act="home-add-player"><span class="ic">＋</span><span class="tx"><b>Adicionar jogador</b><span>Foto e nome</span></span></button>
+              <button class="hcard" data-act="open-games"><span class="ic">📋</span><span class="tx"><b>Histórico</b><span>${games ? games + (games === 1 ? " partida" : " partidas") : "Partidas anteriores"}</span></span></button>
+              <button class="hcard" data-act="open-ranking"><span class="ic">🏆</span><span class="tx"><b>Ranking</b><span>Vitórias</span></span></button>
+              <button class="hcard" data-act="to-roster"><span class="ic">👥</span><span class="tx"><b>Elenco</b><span>Gerenciar jogadores</span></span></button>
             </div>
           </div>`;
       }
