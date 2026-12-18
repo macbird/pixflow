@@ -517,23 +517,27 @@
       .hcard {
         appearance: none; border: 1px solid var(--line);
         background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
-        color: var(--text); border-radius: 14px; padding: 12px;
-        text-align: left; cursor: pointer;
-        display: flex; flex-direction: column; gap: 8px; align-items: flex-start; justify-content: center;
+        color: var(--text); border-radius: 14px; padding: 14px 10px 12px;
+        text-align: center; cursor: pointer;
+        display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center;
         min-height: 0; height: 100%; width: 100%; box-sizing: border-box;
       }
       .hcard:active { transform: scale(.985); }
       .hcard:disabled { opacity: .45; cursor: default; }
       .hcard .ic {
-        width: 38px; height: 38px; border-radius: 10px;
-        display: grid; place-items: center; font-size: 1.15rem; flex: none;
-        background: rgba(242,193,78,.16); border: 1px solid rgba(242,193,78,.35);
+        width: 56px; height: 56px; border-radius: 16px;
+        display: grid; place-items: center; font-size: 1.75rem; flex: none;
+        background: rgba(242,193,78,.18); border: 1px solid rgba(242,193,78,.4);
+        box-shadow: 0 6px 14px rgba(0,0,0,.18);
       }
-      .hcard.primary .ic { background: rgba(53,199,122,.18); border-color: rgba(53,199,122,.4); }
+      .hcard.primary .ic {
+        background: rgba(53,199,122,.22); border-color: rgba(53,199,122,.5);
+        box-shadow: 0 6px 16px rgba(53,199,122,.18);
+      }
       .hcard.muted-card { opacity: .72; }
       .hcard .tx { min-width: 0; width: 100%; }
-      .hcard .tx b { display: block; font-size: .95rem; line-height: 1.2; }
-      .hcard .tx span { display: block; margin-top: 3px; color: var(--dim); font-size: .72rem; line-height: 1.3; }
+      .hcard .tx b { display: block; font-size: .92rem; line-height: 1.2; }
+      .hcard .tx span { display: block; margin-top: 3px; color: var(--dim); font-size: .7rem; line-height: 1.3; }
 
       .filter-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
       .filter-bar input {
