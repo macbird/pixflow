@@ -862,7 +862,61 @@
       };
       let speakBusy = false;
       const speakQ = [];
+      let nativeVoicesCache = null; // [{engine,engineLabel,name,lang,voiceURI,label}]
+      let nativeVoicesLoading = null;
+
+      function nativeTtsPlugin() {
+        try {
+          const Cap = window.Capacitor;
+          const p = Cap && Cap.Plugins && Cap.Plugins.NativeTts;
+          return p || null;
+        } catch { return null; }
+      }
+      function parseNativeVoiceURI(uri) {
+        const s = String(uri || "");
+        const i = s.indexOf("::");
+        if (i < 0) return null;
+        return { engine: s.slice(0, i), voice: s.slice(i + 2) };
+      }
+      async function loadNativeVoices(force) {
+        const plugin = nativeTtsPlugin();
+        if (!plugin) return [];
+        if (!force && nativeVoicesCache) return nativeVoicesCache;
+        if (nativeVoicesLoading) {
+          if (!force) return nativeVoicesLoading;
+          await nativeVoicesLoading;
+        }
+        if (force) nativeVoicesCache = null;
+        nativeVoicesLoading = (async () => {
+          try {
+            const res = await plugin.getAllVoices();
+            const list = (res && res.voices) || [];
+            // Numera Voz 1, 2… por mecanismo + idioma
+            const counts = {};
+            nativeVoicesCache = list.map((v) => {
+              const key = (v.engine || "") + "|" + (v.lang || "");
+              counts[key] = (counts[key] || 0) + 1;
+              const n = counts[key];
+              const eng = v.engineLabel || "TTS";
+              const lang = /pt[-_]?BR/i.test(v.lang || "") ? "Brasil"
+                : /pt[-_]?PT/i.test(v.lang || "") ? "Portugal"
+                : (v.lang || "pt");
+              return Object.assign({}, v, {
+                label: eng + " · " + lang + " · Voz " + n,
+              });
+            });
+            return nativeVoicesCache;
+          } catch {
+            nativeVoicesCache = [];
+            return nativeVoicesCache;
+          } finally {
+            nativeVoicesLoading = null;
+          }
+        })();
+        return nativeVoicesLoading;
+      }
       function listVoices() {
+        if (nativeVoicesCache && nativeVoicesCache.length) return nativeVoicesCache;
         try {
           const synth = window.speechSynthesis;
           if (!synth) return [];
@@ -872,47 +926,70 @@
         } catch { return []; }
       }
       function resolveVoice() {
-        const all = (() => { try { return (window.speechSynthesis && speechSynthesis.getVoices()) || []; } catch { return []; } })();
         const uri = state.config && state.config.voiceURI;
+        const all = listVoices();
         if (uri) {
           const hit = all.find((v) => v.voiceURI === uri);
           if (hit) return hit;
         }
-        const pt = listVoices();
-        return pt.find((v) => /BR/i.test(v.lang || "")) || pt[0] || null;
+        const pt = all.filter((v) => /BR/i.test(v.lang || "") || /Brasil/i.test(v.label || ""));
+        return pt[0] || all[0] || null;
       }
       function stopSpeak() {
         speakQ.length = 0;
         speakBusy = false;
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {}
+        const plugin = nativeTtsPlugin();
+        if (plugin && plugin.stop) {
+          try { plugin.stop(); } catch {}
+        }
       }
-      function drainSpeak() {
+      async function drainSpeak() {
         if (speakBusy) return;
         const next = speakQ.shift();
         if (!next) return;
+        speakBusy = true;
+        const done = () => { speakBusy = false; drainSpeak(); };
+        const plugin = nativeTtsPlugin();
+        if (plugin && plugin.speak) {
+          try {
+            const parsed = parseNativeVoiceURI(state.config.voiceURI);
+            const voice = resolveVoice();
+            await plugin.speak({
+              text: next.text,
+              engine: (parsed && parsed.engine) || (voice && voice.engine) || "",
+              voice: (parsed && parsed.voice) || (voice && voice.name) || "",
+              lang: (voice && voice.lang) || "pt-BR",
+              rate: next.opts.rate || 1.02,
+            });
+            done();
+            return;
+          } catch {
+            // cai no web
+          }
+        }
         try {
           const synth = window.speechSynthesis;
-          if (!synth || !window.SpeechSynthesisUtterance) return;
+          if (!synth || !window.SpeechSynthesisUtterance) { done(); return; }
           const u = new SpeechSynthesisUtterance(next.text);
           u.lang = "pt-BR";
           u.rate = next.opts.rate || 1.02;
           u.pitch = next.opts.pitch || 1;
           u.volume = 1;
           const voice = resolveVoice();
-          if (voice) {
-            u.voice = voice;
-            if (voice.lang) u.lang = voice.lang;
+          if (voice && voice.voice && typeof voice.voice === "object") {
+            u.voice = voice.voice;
+          } else if (voice && !voice.engine) {
+            // web SpeechSynthesisVoice
+            try { u.voice = voice; if (voice.lang) u.lang = voice.lang; } catch {}
           }
-          speakBusy = true;
-          const done = () => { speakBusy = false; drainSpeak(); };
           u.onend = done;
           u.onerror = done;
           setTimeout(() => {
             try { synth.speak(u); } catch { done(); }
           }, 40);
         } catch {
-          speakBusy = false;
-          drainSpeak();
+          done();
         }
       }
       function speak(text, opts) {
@@ -990,15 +1067,20 @@
       function voiceOptionsHtml() {
         const voices = listVoices();
         const cur = state.config.voiceURI || "";
+        const native = !!nativeTtsPlugin();
         const opts = [`<option value="" ${!cur ? "selected" : ""}>Padrão do sistema</option>`]
           .concat(voices.map((v) => {
-            const label = (v.name || "Voz") + (v.lang ? " · " + v.lang : "");
+            const label = v.label || ((v.engineLabel || "") + " · " + (v.name || v.lang || "Voz"));
             const sel = cur === v.voiceURI ? " selected" : "";
             return `<option value="${esc(v.voiceURI)}"${sel}>${esc(label)}</option>`;
           }));
-        const hint = voices.length
-          ? "Só aparecem vozes instaladas no aparelho — sem custo. Toque em Ouvir pra testar."
-          : "Se a lista estiver vazia, o aparelho ainda está carregando as vozes (ou só tem a padrão).";
+        const hint = native
+          ? (voices.length
+            ? "No APK listamos Google e Samsung (e outros TTS instalados). Toque em Ouvir pra testar."
+            : "Carregando vozes nativas… Se ficar vazio, confira o TTS em Configurações do celular.")
+          : (voices.length
+            ? "No navegador só aparece o TTS da web. No APK Android dá pra escolher Google e Samsung."
+            : "Nenhuma voz listada ainda.");
         return `<div class="row-opts" style="flex-direction:column;align-items:stretch;gap:6px;margin-top:4px">
           <span class="lab">Voz da fala</span>
           <select id="voice-select" data-act="set-voice" class="voice-select">${opts.join("")}</select>
@@ -1006,6 +1088,7 @@
         <div class="callout n" style="margin-top:6px">${hint}</div>
         <div class="actionbar" style="padding:0;background:none;margin-top:8px">
           <button type="button" class="btn btn-ghost" data-act="preview-voice" style="flex:1">Ouvir voz</button>
+          ${native ? `<button type="button" class="btn btn-ghost" data-act="refresh-voices" style="flex:0 0 auto">↻</button>` : ""}
         </div>`;
       }
 
@@ -2797,7 +2880,24 @@
             buzz(6); render(); break;
           }
           case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); render(); break; }
-          case "open-options": openModal({ type: "options" }, { replace: !!modal }); break;
+          case "open-options": {
+            openModal({ type: "options" }, { replace: !!modal });
+            if (nativeTtsPlugin()) {
+              loadNativeVoices(false).then(() => {
+                if (modal && modal.type === "options") renderModal();
+              });
+            }
+            break;
+          }
+          case "refresh-voices": {
+            if (!nativeTtsPlugin()) break;
+            toast("Atualizando vozes…");
+            loadNativeVoices(true).then(() => {
+              if (modal && modal.type === "options") renderModal();
+              toast((nativeVoicesCache && nativeVoicesCache.length ? nativeVoicesCache.length : 0) + " voz(es)");
+            });
+            break;
+          }
           case "opt-step": {
             const b = e.target.closest("button[data-step]"); if (!b) break;
             const key = t.getAttribute("data-key"); const min = +t.getAttribute("data-min"); const max = +t.getAttribute("data-max");
@@ -2992,9 +3092,9 @@
           speechSynthesis.addEventListener("voiceschanged", () => {
             if (modal && modal.type === "options" && state.config.tts) renderModal();
           });
-          // força carga da lista em alguns WebViews
           speechSynthesis.getVoices();
         }
+        if (nativeTtsPlugin()) loadNativeVoices(false);
       } catch {}
 
       /* Voltar do sistema (Android / histórico): fecha telas em vez de sair do app */
