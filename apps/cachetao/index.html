@@ -949,7 +949,7 @@
         const list = (ids || []).filter(Boolean);
         if (!list.length) return;
         if (list.length === 1) {
-          speak(playerSpeakName(list[0], "Jogador") + " está cureh!");
+          speak(playerSpeakName(list[0], "Jogador") + " é cureh!");
         } else {
           const names = list.map((id) => playerSpeakName(id, "Jogador")).join(", ");
           speak("Cureh: " + names + ".");
@@ -983,7 +983,7 @@
         ordered.forEach((p) => {
           const name = playerSpeakName(p.playerId, "Jogador");
           if (p.eliminated) speak(name + " está fora.");
-          else if (p.points === 1) speak(name + " está cureh, 1 ponto.");
+          else if (p.points === 1) speak(name + " é cureh, 1 ponto.");
           else speak(name + ", " + pointsPhrase(p.points) + ".");
         });
       }
@@ -1652,7 +1652,7 @@
         const active = state.game && !state.game.finished;
         const games = (state.games || []).length;
         app.innerHTML = `
-          ${topbar({ title: "Cachetão", sub: "Início", right: `<button class="iconbtn" data-act="open-options">⚙</button><button class="iconbtn" data-act="menu">⋯</button>` })}
+          ${topbar({ title: "Cachetão", sub: "Início", right: `<button class="iconbtn" data-act="open-options" title="Opções e fala">⚙</button><button class="iconbtn" data-act="menu">⋯</button>` })}
           <div class="scroll home-scroll">
             <div class="home-hero">
               <div class="mark">${LOGO}</div>
@@ -1708,7 +1708,7 @@
             </div>`
           : "";
         app.innerHTML = `
-          ${topbar({ title: "Elenco", sub: shownHint, right: `<button class="iconbtn" data-act="menu">⋯</button>` })}
+          ${topbar({ title: "Elenco", sub: shownHint, right: `<button class="iconbtn" data-act="open-options" title="Opções e fala">⚙</button><button class="iconbtn" data-act="menu">⋯</button>` })}
           <div class="scroll">
             <div class="section-h"><h2>Jogadores</h2><span style="display:flex;align-items:center;gap:8px">${headRight}</span></div>
             ${filterBar}
@@ -1898,7 +1898,7 @@
         const winnerPts = winnerPart ? winnerPart.points : 0;
         const gridStyle = fill ? `style="--score-cols:${cols};--score-rows:${rows}"` : "";
         app.innerHTML = `
-          ${topbar({ title: "Placar", sub: reorder ? "Reordenar" : "Mão " + g.hands.length, right: `${canSing ? `<button class="iconbtn" data-act="sing-score" title="Cantar placar">📣</button>` : ""}<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>` })}
+          ${topbar({ title: "Placar", sub: reorder ? "Reordenar" : "Mão " + g.hands.length, right: `${canSing ? `<button class="iconbtn" data-act="sing-score" title="Cantar placar">📣</button>` : ""}<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="open-options" title="Opções e fala">⚙</button><button class="iconbtn" data-act="menu">⋯</button>` })}
           <div class="scroll${fill ? " score-fill-scroll" : ""}">
             ${winner ? `<div class="winner-banner${winBannerAnim ? " win-anim" : ""}"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
             ${reorder
@@ -2237,7 +2237,7 @@
         return `<div class="sheet" style="max-width:560px"><div class="pad">
           <h3>Quem joga</h3>
           <div class="grid">${cards}</div>
-          <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s). Quem está cureh (1 ponto) é obrigado a jogar e não pode ser desmarcado.</div>
+          <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s). Quem é cureh (1 ponto) é obrigado a jogar e não pode ser desmarcado.</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
             <button class="btn btn-primary" data-act="to-winner" ${sel.size >= 1 ? "" : "disabled"}>Continuar</button>
@@ -2462,6 +2462,7 @@
             ${inGame && ttsKindOn("board") ? '<button class="btn btn-ghost" data-act="sing-score" style="flex:1;justify-content:flex-start">📣 Cantar placar</button>' : ""}
             ${inGame ? '<button class="btn btn-ghost" data-act="board-only" style="flex:1;justify-content:flex-start">▣ Placar grande</button>' : ""}
             ${inGame ? '<button class="btn btn-ghost" data-act="reset-game" style="flex:1;justify-content:flex-start">↺ Reiniciar partida</button>' : ""}
+            <button class="btn btn-ghost" data-act="open-options" style="flex:1;justify-content:flex-start">⚙ Opções e fala (TTS)</button>
             <button class="btn btn-ghost" data-act="export" style="flex:1;justify-content:flex-start">⇩ Exportar backup</button>
             <button class="btn btn-ghost" data-act="import" style="flex:1;justify-content:flex-start">⇧ Importar backup</button>
           </div>`;
@@ -2796,7 +2797,7 @@
             buzz(6); render(); break;
           }
           case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); render(); break; }
-          case "open-options": openModal({ type: "options" }); break;
+          case "open-options": openModal({ type: "options" }, { replace: !!modal }); break;
           case "opt-step": {
             const b = e.target.closest("button[data-step]"); if (!b) break;
             const key = t.getAttribute("data-key"); const min = +t.getAttribute("data-min"); const max = +t.getAttribute("data-max");
