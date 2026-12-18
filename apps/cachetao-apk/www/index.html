@@ -393,9 +393,39 @@
       /* Overlay / modal */
       .backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(3,18,13,.62); display: flex; align-items: center; justify-content: center; padding: 16px; }
       .backdrop.winner-pick { background: rgba(2,10,8,.82); padding: 12px; }
+      .backdrop.page {
+        padding: 0; align-items: stretch; justify-content: stretch;
+        background: var(--bg, #072a1f);
+      }
       .sheet { width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
       .sheet h3 { margin: 0 0 12px; font-size: 1.1rem; }
       .sheet .pad { padding: 16px; }
+      .sheet.page {
+        max-width: none; max-height: none; height: 100%; width: 100%;
+        border-radius: 0; border: 0; box-shadow: none;
+        display: flex; flex-direction: column; overflow: hidden;
+        background: var(--bg, #072a1f);
+      }
+      .sheet.page .page-top {
+        flex: none; display: flex; align-items: center; gap: 10px;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface-2); z-index: 2;
+      }
+      .sheet.page .page-top h3 {
+        margin: 0; flex: 1; font-size: 1.05rem; font-weight: 800;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .sheet.page .page-top .backbtn {
+        appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,.07);
+        color: var(--text); border-radius: 10px; padding: 8px 12px;
+        font-weight: 700; font-size: .9rem; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 4px; flex: none;
+      }
+      .sheet.page .page-body {
+        flex: 1 1 auto; min-height: 0; overflow-y: auto;
+        padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      }
       .sheet.winner-sheet {
         max-width: min(640px, 96vw);
         border-color: rgba(242,193,78,.55);
@@ -644,6 +674,9 @@
       let scoreAnimTok = 0;
       let joinAnimId = null;
       let winBannerAnim = false;
+      let modalHistDepth = 0;
+      let ignorePop = false;
+      const PAGE_MODALS = { ranking: 1, games: 1, gameDetail: 1, history: 1 };
 
       /* ---------------- IndexedDB (fallback localStorage) ---------------- */
       function openDB() {
@@ -1569,13 +1602,128 @@
       }
 
       /* ---------------- Modals ---------------- */
+      function isPageModal(type) { return !!(type && PAGE_MODALS[type]); }
+
+      function pageShell(title, bodyHtml) {
+        return `<div class="sheet page">
+          <div class="page-top">
+            <button type="button" class="backbtn" data-act="nav-back" aria-label="Voltar">← Voltar</button>
+            <h3>${esc(title)}</h3>
+          </div>
+          <div class="page-body">${bodyHtml}</div>
+        </div>`;
+      }
+
+      function pushModalHist() {
+        try {
+          history.pushState({ ctao: 1, depth: ++modalHistDepth }, "");
+        } catch {}
+      }
+
+      function openModal(next, opts) {
+        opts = opts || {};
+        const prev = modal;
+        modal = next;
+        if (opts.replace) {
+          renderModal();
+          return;
+        }
+        // Empilha histórico pra o voltar do sistema / botão ← não sair do app
+        if (!prev) pushModalHist();
+        else if (prev.type !== next.type) pushModalHist();
+        renderModal();
+      }
+
+      function closeModal(fromPop) {
+        modal = null;
+        const el = document.getElementById("backdrop");
+        if (el) el.remove();
+        if (!fromPop && modalHistDepth > 0) {
+          ignorePop = true;
+          modalHistDepth = Math.max(0, modalHistDepth - 1);
+          try { history.back(); } catch {}
+          setTimeout(() => { ignorePop = false; }, 80);
+        } else if (fromPop && modalHistDepth > 0) {
+          modalHistDepth = Math.max(0, modalHistDepth - 1);
+        }
+      }
+
+      /** Voltar: fecha modal / sai de modos / tela anterior — true = consumiu o back */
+      function handleSystemBack() {
+        if (ignorePop) return true;
+        if (state._boardOnly) {
+          state._boardOnly = false;
+          render();
+          return true;
+        }
+        if (state._gameReorder) {
+          state._gameReorder = false;
+          render();
+          return true;
+        }
+        if (modal) {
+          if (modal.crop) { modal.crop = null; renderModal(); return true; }
+          if (modal.confirming) { modal.confirming = false; renderModal(); return true; }
+          if (modal.type === "handWinner") {
+            modal = { type: "handSelect" };
+            if (modalHistDepth > 0) modalHistDepth -= 1;
+            renderModal();
+            return true;
+          }
+          if (modal.type === "gameDetail") {
+            modal = { type: "games", day: modal.day || "" };
+            if (modalHistDepth > 0) modalHistDepth -= 1;
+            renderModal();
+            return true;
+          }
+          closeModal(true);
+          render();
+          return true;
+        }
+        if (state.ui.screen === "newgame" || state.ui.screen === "roster") {
+          state.ui.screen = "home";
+          state._reorder = false;
+          render();
+          return true;
+        }
+        if (state.ui.screen === "score") {
+          if (state.game && !state.game.finished) {
+            openModal({ type: "leave" });
+            return true;
+          }
+          state.ui.screen = "home";
+          state._boardOnly = false;
+          render();
+          return true;
+        }
+        // home: deixa o sistema sair do app
+        return false;
+      }
+
+      function requestNavBack() {
+        if (modalHistDepth > 0) {
+          try { history.back(); return; } catch {}
+        }
+        handleSystemBack();
+      }
+
       function renderModal() {
+        if (!modal) {
+          const gone = document.getElementById("backdrop");
+          if (gone) gone.remove();
+          return;
+        }
         let el = document.getElementById("backdrop");
         const same = el && el.dataset.kind === modal.type;
-        const keep = same ? (el.querySelector(".sheet") ? el.querySelector(".sheet").scrollTop : 0) : 0;
+        const keep = same
+          ? (el.querySelector(".page-body") || el.querySelector(".sheet")
+            ? (el.querySelector(".page-body") || el.querySelector(".sheet")).scrollTop
+            : 0)
+          : 0;
         if (!el) { el = document.createElement("div"); el.id = "backdrop"; el.className = "backdrop"; document.body.appendChild(el); }
         el.dataset.kind = modal.type;
         el.classList.toggle("winner-pick", modal.type === "handWinner");
+        el.classList.toggle("page", isPageModal(modal.type));
         if (modal.type === "edit") el.innerHTML = modalEdit();
         else if (modal.type === "options") el.innerHTML = modalOptions();
         else if (modal.type === "handSelect") el.innerHTML = modalHandSelect();
@@ -1590,11 +1738,10 @@
         else if (modal.type === "reset") el.innerHTML = modalReset();
         else if (modal.type === "newGameAsk") el.innerHTML = modalNewGameAsk();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
-        const sheet = el.querySelector(".sheet");
-        if (sheet && keep) sheet.scrollTop = keep;
+        const scroller = el.querySelector(".page-body") || el.querySelector(".sheet");
+        if (scroller && keep) scroller.scrollTop = keep;
         if (modal.type === "edit" && modal.crop) requestAnimationFrame(paintCrop);
       }
-      function closeModal() { modal = null; const el = document.getElementById("backdrop"); if (el) el.remove(); }
 
       function modalEdit() {
         const p = modal.player;
@@ -1697,8 +1844,7 @@
       }
       function askNewGameAfterMatch() {
         if (lastTableIds().length >= 2) {
-          modal = { type: "newGameAsk" };
-          renderModal();
+          openModal({ type: "newGameAsk" });
           return;
         }
         goNewGameSelect();
@@ -1886,11 +2032,7 @@
 
       function modalHistory() {
         const nameOf = (id) => { const p = playerById(id); return p ? p.name : "?"; };
-        return `<div class="sheet" style="max-width:520px"><div class="pad">
-          <h3>Histórico de mãos</h3>
-          ${handHistoryHtml(state.game, nameOf)}
-          <div class="actionbar" style="padding:0;background:none;margin-top:6px"><button class="btn btn-primary" data-act="close-modal">Fechar</button></div>
-        </div></div>`;
+        return pageShell("Histórico de mãos", handHistoryHtml(state.game, nameOf));
       }
 
       function fmtDate(ts) {
@@ -1918,40 +2060,31 @@
             <div class="gi"><b>${title}</b><span class="gsub">${when}${when ? " · " : ""}${gm.participants.length} jogadores · ${gm.hands.length} ${gm.hands.length === 1 ? "mão" : "mãos"}${current && !gm.finished ? " · em andamento" : ""}</span></div>
           </div>`;
         }).join("");
-        return `<div class="sheet" style="max-width:520px"><div class="pad">
-          <h3>Histórico de partidas</h3>
+        const body = `
           ${games.length ? `<div class="field"><label>Pesquisar por dia</label><input type="date" id="game-day" value="${esc(day)}" /></div>` : ""}
           ${shown.length ? rows : `<div class="empty" style="padding:14px">${games.length ? "Nenhuma partida nesse dia." : "Nenhuma partida registrada ainda. Cada mão jogada passa a aparecer aqui."}</div>`}
-          <div class="actionbar" style="padding:0;background:none;margin-top:6px">
-            ${day ? '<button class="btn btn-ghost" data-act="clear-game-day" style="flex:1">Todos os dias</button>' : ""}
-            <button class="btn btn-primary" data-act="close-modal">Fechar</button>
-          </div>
-        </div></div>`;
+          ${day ? `<div class="actionbar" style="padding:0;background:none;margin-top:12px"><button class="btn btn-ghost" data-act="clear-game-day" style="flex:1">Todos os dias</button></div>` : ""}`;
+        return pageShell("Histórico de partidas", body);
       }
 
       function modalGameDetail() {
         const gm = (state.games || []).find((x) => x.id === modal.id);
-        if (!gm) { modal = { type: "games" }; return modalGames(); }
+        if (!gm) { modal = { type: "games", day: modal.day || "" }; return modalGames(); }
         const nameOf = (id) => (gm.meta[id] ? gm.meta[id].name : (playerById(id) ? playerById(id).name : "?"));
         const standings = [...gm.participants].sort((a, b) => (a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : b.points - a.points));
         const srows = standings.map((p, i) => `<div class="hrow"><span class="pos">${i + 1}</span><span class="hn">${esc(nameOf(p.playerId))}</span><span class="hp">${p.points}${p.eliminated ? " · fora" : ""}</span></div>`).join("");
-        return `<div class="sheet" style="max-width:520px"><div class="pad">
-          <h3>Partida · ${fmtDate(gm.endedAt)}</h3>
+        const body = `
           <div class="section-h" style="margin:2px 2px 8px"><h2 style="font-size:.9rem">Classificação final</h2><span class="hint">${gm.finished ? (gm.winnerId ? "🏆 " + esc(nameOf(gm.winnerId)) : "sem vencedor") : "interrompida"}</span></div>
           <div class="hist-hand">${srows}</div>
           <div class="section-h" style="margin:12px 2px 8px"><h2 style="font-size:.9rem">Mãos</h2><span class="hint">${gm.hands.length}</span></div>
-          ${handHistoryHtml(gm, nameOf)}
-          <div class="actionbar" style="padding:0;background:none;margin-top:10px">
-            <button class="btn btn-ghost" data-act="open-games" style="flex:1">← Partidas</button>
-            <button class="btn btn-primary" data-act="close-modal">Fechar</button>
-          </div>
-        </div></div>`;
+          ${handHistoryHtml(gm, nameOf)}`;
+        return pageShell("Partida · " + fmtDate(gm.endedAt), body);
       }
 
       function modalRanking() {
         const rows = computeRanking();
         const finished = (state.games || []).filter((g) => g.finished).length;
-        const body = rows.length
+        const list = rows.length
           ? rows.map((r, i) => {
               const pl = playerById(r.id) || { id: r.id, name: r.name, photo: null };
               const rate = r.games ? Math.round((100 * r.wins) / r.games) : 0;
@@ -1965,15 +2098,11 @@
               </div>`;
             }).join("")
           : `<div class="empty" style="padding:14px">Cadastre jogadores para ver o ranking.</div>`;
-        return `<div class="sheet" style="max-width:520px"><div class="pad">
-          <h3>Ranking</h3>
+        const body = `
           <div class="section-h" style="margin:2px 2px 10px"><h2 style="font-size:.85rem">Por vitórias</h2><span class="hint">${finished} ${finished === 1 ? "partida finalizada" : "partidas finalizadas"}</span></div>
-          ${body}
-          <div class="callout n" style="margin-top:4px">Conta só partidas com campeão. Empate: quem jogou mais sobe.</div>
-          <div class="actionbar" style="padding:0;background:none;margin-top:12px">
-            <button class="btn btn-primary" data-act="close-modal" style="flex:1">Fechar</button>
-          </div>
-        </div></div>`;
+          ${list}
+          <div class="callout n" style="margin-top:12px">Conta só partidas com campeão. Empate: quem jogou mais sobe.</div>`;
+        return pageShell("Ranking", body);
       }
 
       function modalMenu() {
@@ -2159,12 +2288,13 @@
           case "exit-board-only": state._boardOnly = false; render(); break;
           case "board-tap": break;
           case "same-table": closeModal(); replayLastTable(); break;
-          case "menu": modal = { type: "menu" }; renderModal(); break;
-          case "close-modal": closeModal(); render(); break;
+          case "menu": openModal({ type: "menu" }); break;
+          case "nav-back": requestNavBack(); break;
+          case "close-modal": requestNavBack(); break;
 
           /* roster */
-          case "add-player": { const p = { id: uid(), name: "", photo: null }; modal = { type: "edit", player: p, isNew: true }; renderModal(); break; }
-          case "edit-player": { const p = playerById(id); if (p) { modal = { type: "edit", player: JSON.parse(JSON.stringify(p)), isNew: false }; renderModal(); } break; }
+          case "add-player": { const p = { id: uid(), name: "", photo: null }; openModal({ type: "edit", player: p, isNew: true }); break; }
+          case "edit-player": { const p = playerById(id); if (p) openModal({ type: "edit", player: JSON.parse(JSON.stringify(p)), isNew: false }); break; }
           case "pick-photo": fileInput.click(); break;
           case "pick-camera": cameraInput.click(); break;
           case "clear-photo": if (modal) { modal.player.photo = null; modal.crop = null; renderModal(); } break;
@@ -2220,14 +2350,24 @@
             closeModal(); save(); render(); toast("Jogador excluído"); break;
           }
           case "toggle-reorder": state._reorder = !state._reorder; render(); break;
-          case "open-add-to-game": modal = { type: "addToGame" }; renderModal(); break;
-          case "open-history": modal = { type: "history" }; renderModal(); break;
-          case "open-games": modal = { type: "games", day: modal && modal.day ? modal.day : "" }; renderModal(); break;
-          case "open-ranking": modal = { type: "ranking" }; renderModal(); break;
+          case "open-add-to-game": openModal({ type: "addToGame" }); break;
+          case "open-history":
+            if (modal && modal.type === "menu") { modal = { type: "history" }; renderModal(); break; }
+            openModal({ type: "history" }); break;
+          case "open-games":
+            if (modal && modal.type === "gameDetail") { requestNavBack(); break; }
+            if (modal && modal.type === "menu") {
+              modal = { type: "games", day: "" }; renderModal(); break;
+            }
+            openModal({ type: "games", day: modal && modal.day ? modal.day : "" });
+            break;
+          case "open-ranking":
+            if (modal && modal.type === "menu") { modal = { type: "ranking" }; renderModal(); break; }
+            openModal({ type: "ranking" }); break;
           case "clear-roster-filter": state._rosterFilter = ""; render(); break;
           case "clear-newgame-filter": state._newgameFilter = ""; render(); break;
           case "clear-game-day": if (modal) { modal.day = ""; renderModal(); } break;
-          case "open-game-detail": modal = { type: "gameDetail", id, day: modal && modal.day ? modal.day : "" }; renderModal(); break;
+          case "open-game-detail": openModal({ type: "gameDetail", id, day: modal && modal.day ? modal.day : "" }); break;
           case "ep-step": {
             const b = e.target.closest("button[data-step]"); if (!b) break;
             modal.points = Math.min(99, Math.max(0, modal.points + Number(b.getAttribute("data-step"))));
@@ -2256,8 +2396,8 @@
             else { toast("Mesa cheia (máx. " + GAME_MAX + ")"); }
             break;
           }
-          case "add-new-ingame": { const p = { id: uid(), name: "", photo: null }; modal = { type: "edit", player: p, isNew: true, joinGame: true }; renderModal(); break; }
-          case "add-roster-only": { const p = { id: uid(), name: "", photo: null }; modal = { type: "edit", player: p, isNew: true, joinGame: false }; renderModal(); break; }
+          case "add-new-ingame": { const p = { id: uid(), name: "", photo: null }; openModal({ type: "edit", player: p, isNew: true, joinGame: true }); break; }
+          case "add-roster-only": { const p = { id: uid(), name: "", photo: null }; openModal({ type: "edit", player: p, isNew: true, joinGame: false }); break; }
           case "toggle-game-reorder": state._gameReorder = !state._gameReorder; render(); break;
           case "reorder-players": {
             closeModal();
@@ -2281,13 +2421,13 @@
 
           /* newgame */
           case "to-home": {
-            if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
+            if (state.ui.screen === "score" && state.game && !state.game.finished) { openModal({ type: "leave" }); break; }
             state._gameReorder = false; state._reorder = false; state.ui.screen = "home"; render(); break;
           }
           case "to-newgame": goNewGameSelect(); break;
           case "confirm-newgame": goNewGameSelect(); break;
           case "to-roster": {
-            if (state.ui.screen === "score" && state.game && !state.game.finished) { modal = { type: "leave" }; renderModal(); break; }
+            if (state.ui.screen === "score" && state.game && !state.game.finished) { openModal({ type: "leave" }); break; }
             state._gameReorder = false; state.ui.screen = "roster"; render(); break;
           }
           case "confirm-leave": state._gameReorder = false; state.ui.screen = "home"; closeModal(); save(); render(); break;
@@ -2295,8 +2435,9 @@
           case "home-add-player": {
             state.ui.screen = "roster";
             const p = { id: uid(), name: "", photo: null };
-            modal = { type: "edit", player: p, isNew: true };
-            render(); break;
+            render();
+            openModal({ type: "edit", player: p, isNew: true });
+            break;
           }
           case "toggle-part": {
             if (!Array.isArray(state._sel)) state._sel = [];
@@ -2307,7 +2448,7 @@
             buzz(6); render(); break;
           }
           case "points": { const b = e.target.closest("button[data-step]"); if (!b) break; state.config.startingPoints = Math.min(50, Math.max(1, state.config.startingPoints + Number(b.getAttribute("data-step")))); save(); render(); break; }
-          case "open-options": modal = { type: "options" }; renderModal(); break;
+          case "open-options": openModal({ type: "options" }); break;
           case "opt-step": {
             const b = e.target.closest("button[data-step]"); if (!b) break;
             const key = t.getAttribute("data-key"); const min = +t.getAttribute("data-min"); const max = +t.getAttribute("data-max");
@@ -2333,7 +2474,7 @@
           /* score */
           case "new-hand": {
             draft = { selected: new Set(participantsAlive().filter((p) => p.points === 1).map((p) => p.playerId)), winnerId: null };
-            modal = { type: "handSelect" }; renderModal(); break;
+            openModal({ type: "handSelect" }); break;
           }
           case "toggle-play": {
             const part = state.game && state.game.participants.find((p) => p.playerId === id);
@@ -2348,9 +2489,9 @@
               const w = playerById(wid); toast((w && w.name ? w.name : "Vencedor") + " ganhou a mão");
               break;
             }
-            modal = { type: "handWinner" }; renderModal(); break;
+            openModal({ type: "handWinner" }); break;
           }
-          case "back-select": modal = { type: "handSelect" }; renderModal(); break;
+          case "back-select": requestNavBack(); break;
           case "pick-winner": draft.winnerId = id; buzz(6); renderModal(); break;
           case "apply-hand": {
             if (!draft.winnerId) break;
@@ -2361,7 +2502,7 @@
             break;
           }
           case "undo": closeModal(); undoHand(); toast("Última mão desfeita"); break;
-          case "reset-game": modal = { type: "reset" }; renderModal(); break;
+          case "reset-game": openModal({ type: "reset" }); break;
           case "confirm-reset": {
             if (!state.game) break;
             syncArchive(state.game);
@@ -2395,8 +2536,7 @@
           const p = state.game && state.game.participants.find((x) => x.playerId === id);
           if (!p) return;
           buzz(18);
-          modal = { type: "editPoints", id, points: p.points };
-          renderModal();
+          openModal({ type: "editPoints", id, points: p.points });
         }, 650);
       });
       document.addEventListener("pointerup", clearHold);
@@ -2460,6 +2600,30 @@
       // Pede tela cheia no primeiro toque (quando suportado sem atrito).
       let askedFs = false;
       document.addEventListener("pointerdown", () => { if (askedFs) return; askedFs = true; requestWakeLock(); }, { once: false });
+
+      /* Voltar do sistema (Android / histórico): fecha telas em vez de sair do app */
+      window.addEventListener("popstate", () => {
+        if (ignorePop) return;
+        handleSystemBack();
+      });
+
+      function wireNativeBack() {
+        try {
+          const Cap = window.Capacitor;
+          const App = Cap && Cap.Plugins && Cap.Plugins.App;
+          if (!App || !App.addListener) return;
+          App.addListener("backButton", ({ canGoBack }) => {
+            if (handleSystemBack()) return;
+            if (canGoBack) {
+              try { history.back(); } catch {}
+              return;
+            }
+            // Só sai do app na home sem overlay
+            try { App.exitApp(); } catch {}
+          });
+        } catch {}
+      }
+      wireNativeBack();
 
       /* ---------------- Manifest (inline, para "adicionar à tela inicial") ---------------- */
       try {
