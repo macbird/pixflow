@@ -466,6 +466,10 @@
       .field { margin-bottom: 14px; }
       .field label { display: block; font-size: .78rem; color: var(--dim); margin-bottom: 6px; }
       .field input[type=text], .field input[type=date] { width: 100%; background: var(--surface); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px; font-size: 1rem; outline: none; color-scheme: dark; }
+      .voice-select {
+        width: 100%; appearance: none; background: var(--surface); border: 1px solid var(--line); color: var(--text);
+        border-radius: 10px; padding: 12px; font-size: .92rem; outline: none; color-scheme: dark;
+      }
       .photo-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
       .photo-pick .prev { width: 96px; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #0d1f18; display: grid; place-items: center; border: 1px solid var(--line); flex: none; }
       .photo-pick .prev img { width: 100%; height: 100%; object-fit: cover; }
@@ -694,7 +698,7 @@
       const GAME_MAX = 12;
       const DEFAULT = () => ({
         roster: [],
-        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true, sound: true },
+        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true, sound: true, voiceURI: "" },
         game: null,
         games: [],
         lastTable: null,
@@ -709,6 +713,8 @@
         c.scoreFill = !!c.scoreFill;
         if (c.sound == null) c.sound = true;
         c.sound = !!c.sound;
+        if (c.voiceURI == null) c.voiceURI = "";
+        c.voiceURI = String(c.voiceURI || "");
         delete c.cols3;
         return c;
       }
@@ -822,34 +828,101 @@
         if (navigator.vibrate) navigator.vibrate(ms);
         if (ms <= 10) sfx("tap");
       };
-      function speak(text, opts) {
-        if (!soundOn() || !text) return;
+      let speakBusy = false;
+      const speakQ = [];
+      function listVoices() {
+        try {
+          const synth = window.speechSynthesis;
+          if (!synth) return [];
+          const all = synth.getVoices() || [];
+          const pt = all.filter((v) => /^pt(-|_|$)/i.test(v.lang || ""));
+          return pt.length ? pt : all;
+        } catch { return []; }
+      }
+      function resolveVoice() {
+        const all = (() => { try { return (window.speechSynthesis && speechSynthesis.getVoices()) || []; } catch { return []; } })();
+        const uri = state.config && state.config.voiceURI;
+        if (uri) {
+          const hit = all.find((v) => v.voiceURI === uri);
+          if (hit) return hit;
+        }
+        const pt = listVoices();
+        return pt.find((v) => /BR/i.test(v.lang || "")) || pt[0] || null;
+      }
+      function stopSpeak() {
+        speakQ.length = 0;
+        speakBusy = false;
+        try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {}
+      }
+      function drainSpeak() {
+        if (speakBusy) return;
+        const next = speakQ.shift();
+        if (!next) return;
         try {
           const synth = window.speechSynthesis;
           if (!synth || !window.SpeechSynthesisUtterance) return;
-          const u = new SpeechSynthesisUtterance(String(text));
+          const u = new SpeechSynthesisUtterance(next.text);
           u.lang = "pt-BR";
-          u.rate = (opts && opts.rate) || 1.02;
-          u.pitch = (opts && opts.pitch) || 1;
+          u.rate = next.opts.rate || 1.02;
+          u.pitch = next.opts.pitch || 1;
           u.volume = 1;
-          try {
-            const voices = synth.getVoices() || [];
-            const pt = voices.find((v) => /^pt(-|_|$)/i.test(v.lang) && /BR/i.test(v.lang))
-              || voices.find((v) => /^pt(-|_|$)/i.test(v.lang));
-            if (pt) u.voice = pt;
-          } catch {}
-          synth.cancel();
-          // Android WebView: precisa de um tick após cancel / unlock de áudio
+          const voice = resolveVoice();
+          if (voice) {
+            u.voice = voice;
+            if (voice.lang) u.lang = voice.lang;
+          }
+          speakBusy = true;
+          const done = () => { speakBusy = false; drainSpeak(); };
+          u.onend = done;
+          u.onerror = done;
           setTimeout(() => {
-            try { synth.speak(u); } catch {}
-          }, 60);
-        } catch {}
+            try { synth.speak(u); } catch { done(); }
+          }, 40);
+        } catch {
+          speakBusy = false;
+          drainSpeak();
+        }
+      }
+      function speak(text, opts) {
+        if (!soundOn() || !text) return;
+        speakQ.push({ text: String(text), opts: opts || {} });
+        drainSpeak();
+      }
+      function playerSpeakName(playerId, fallback) {
+        const pl = playerById(playerId);
+        const name = pl && String(pl.name || "").trim();
+        return name || fallback || "Jogador";
       }
       function announceWinner(playerId, kind) {
-        const pl = playerById(playerId);
-        const name = pl && String(pl.name || "").trim() ? String(pl.name).trim() : "Vencedor";
+        const name = playerSpeakName(playerId, "Vencedor");
         if (kind === "match") speak(name + " venceu a partida!");
         else speak(name + " ganhou a mão!");
+      }
+      function announceElims(ids) {
+        (ids || []).forEach((id) => {
+          speak(playerSpeakName(id, "Jogador") + " está fora!");
+        });
+      }
+      function voiceOptionsHtml() {
+        const voices = listVoices();
+        const cur = state.config.voiceURI || "";
+        const opts = [`<option value="" ${!cur ? "selected" : ""}>Padrão do sistema</option>`]
+          .concat(voices.map((v) => {
+            const label = (v.name || "Voz") + (v.lang ? " · " + v.lang : "");
+            const sel = cur === v.voiceURI ? " selected" : "";
+            return `<option value="${esc(v.voiceURI)}"${sel}>${esc(label)}</option>`;
+          }));
+        const hint = voices.length
+          ? "Só aparecem vozes instaladas no aparelho — sem custo. Toque em Ouvir pra testar."
+          : "Se a lista estiver vazia, o aparelho ainda está carregando as vozes (ou só tem a padrão).";
+        return `<div class="row-opts" style="flex-direction:column;align-items:stretch;gap:6px;margin-top:4px">
+          <span class="lab">Voz da fala</span>
+          <select id="voice-select" data-act="set-voice" class="voice-select">${opts.join("")}</select>
+        </div>
+        <div class="callout n" style="margin-top:6px">${hint}</div>
+        <div class="actionbar" style="padding:0;background:none;margin-top:8px">
+          <button type="button" class="btn btn-ghost" data-act="preview-voice" style="flex:1">Ouvir voz</button>
+        </div>`;
       }
 
       function safePhotoSrc(src) {
@@ -1198,7 +1271,10 @@
       }
 
       function runOutAndLeaderFx(anim, tok) {
-        if ((anim.out || []).length) sfx("elim");
+        if ((anim.out || []).length) {
+          sfx("elim");
+          announceElims(anim.out);
+        }
         (anim.out || []).forEach((id) => {
           const card = findCardEl(id);
           bumpCardClass(card, "out-anim", tok, 900);
@@ -1317,7 +1393,8 @@
           sfx("win");
           fireConfetti();
           const wid = state.game && state.game.winnerId;
-          if (wid) setTimeout(() => announceWinner(wid, "match"), 420);
+          // Enfileira depois das eliminações (fila de fala)
+          if (wid) announceWinner(wid, "match");
           setTimeout(() => { winBannerAnim = false; }, 700);
         } else if ((anim.out || []).length === 0 && Object.keys(ptsMap).length) {
           sfx("hand");
@@ -2025,7 +2102,8 @@
           <div class="row-opts"><span class="lab">Sons</span>
             <div class="toggle ${c.sound ? "on" : ""}" data-act="toggle-sound"><div class="k"></div></div>
           </div>
-          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas). Sons: toque, eliminação, vitória e fala do vencedor.</div>
+          ${c.sound ? voiceOptionsHtml() : ""}
+          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas). Sons: toque, eliminação, vitória e fala (vencedor e quem saiu).</div>
           <div class="rules" style="margin-top:8px"><span class="k win">Ganhou</span> mantém · <span class="k run">Correu</span> −${c.runVal} · <span class="k lose">Perdeu</span> −${c.loseVal}</div>`;
         return pageShell("Opções", body);
       }
@@ -2384,9 +2462,13 @@
         boardTapAt = now;
       });
       document.addEventListener("change", (e) => {
-        if (e.target && e.target.id === "game-day" && modal && modal.type === "games") {
+        if (!e.target) return;
+        if (e.target.id === "game-day" && modal && modal.type === "games") {
           modal.day = e.target.value || "";
           renderModal();
+        } else if (e.target.id === "voice-select" || (e.target.getAttribute && e.target.getAttribute("data-act") === "set-voice")) {
+          state.config.voiceURI = e.target.value || "";
+          save();
         }
       });
       document.addEventListener("input", (e) => {
@@ -2608,9 +2690,16 @@
           case "toggle-score-fill": state.config.scoreFill = !state.config.scoreFill; save(); render(); break;
           case "toggle-sound": {
             state.config.sound = !state.config.sound;
+            if (!state.config.sound) stopSpeak();
             save();
             renderModal();
             if (state.config.sound) { ensureAudio(); sfx("tap"); }
+            break;
+          }
+          case "preview-voice": {
+            if (!state.config.sound) { toast("Ligue os sons pra ouvir a voz"); break; }
+            stopSpeak();
+            speak("Cachetão. Assim fica a voz escolhida.");
             break;
           }
           case "set-score-cols": {
@@ -2763,6 +2852,16 @@
         askedFs = true;
         requestWakeLock();
       }, { once: false });
+
+      try {
+        if (window.speechSynthesis) {
+          speechSynthesis.addEventListener("voiceschanged", () => {
+            if (modal && modal.type === "options" && state.config.sound) renderModal();
+          });
+          // força carga da lista em alguns WebViews
+          speechSynthesis.getVoices();
+        }
+      } catch {}
 
       /* Voltar do sistema (Android / histórico): fecha telas em vez de sair do app */
       window.addEventListener("popstate", () => {
