@@ -2,14 +2,14 @@
 
 App mobile para marcar a pontuação de uma mesa de **cachetão**. É **um único arquivo** (`index.html`), **sem servidor, sem build e sem internet**: funciona 100% offline no celular e salva tudo no próprio aparelho.
 
-> Funciona **na horizontal e na vertical** (responsivo), tem botão de **tela cheia** e **mantém a tela ligada** durante o uso (quando o navegador permite).
+> Funciona **na horizontal e na vertical** (responsivo) e **mantém a tela ligada** durante o uso (quando o navegador permite).
 
 ## Como usar no celular
 
 1. Passe o arquivo `index.html` para o celular (e-mail, WhatsApp, cabo, nuvem…) e abra no navegador — **ou** sirva a pasta e abra pela rede local (veja abaixo).
 2. Use na orientação que preferir — **horizontal ou vertical** (o layout se adapta).
-3. (Opcional) Toque no botão **⛶** para **tela cheia**.
-4. (Opcional) Use **"Adicionar à tela inicial"** para abrir como app.
+3. (Opcional) Use **"Adicionar à tela inicial"** para abrir como app.
+4. O header **← Voltar** aparece em todas as telas (exceto o início). No **placar**, voltar pede confirmação antes de sair da partida.
 
 ## Fluxo
 
