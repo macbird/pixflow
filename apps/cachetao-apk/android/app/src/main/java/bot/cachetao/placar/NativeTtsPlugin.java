@@ -46,7 +46,12 @@ public class NativeTtsPlugin extends Plugin {
   private List<ResolveInfo> queryEngines() {
     Intent intent = new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE);
     PackageManager pm = getContext().getPackageManager();
-    return pm.queryIntentServices(intent, PackageManager.MATCH_DEFAULT_ONLY);
+    // MATCH_DEFAULT_ONLY às vezes esconde o Samsung se o Google for o padrão
+    List<ResolveInfo> list = pm.queryIntentServices(intent, PackageManager.MATCH_ALL);
+    if (list == null || list.isEmpty()) {
+      list = pm.queryIntentServices(intent, 0);
+    }
+    return list != null ? list : new ArrayList<>();
   }
 
   @PluginMethod
@@ -207,27 +212,42 @@ public class NativeTtsPlugin extends Plugin {
     holder[0] = new TextToSpeech(getContext(), status -> {
       try {
         if (status == TextToSpeech.SUCCESS && holder[0] != null) {
+          // Alguns engines (Samsung) só expõem vozes depois de setLanguage
+          try { holder[0].setLanguage(new Locale("pt", "BR")); } catch (Exception ignored) {}
           Set<Voice> voices = holder[0].getVoices();
+          int added = 0;
           if (voices != null) {
             for (Voice v : voices) {
               Locale loc = v.getLocale();
               String lang = loc != null ? loc.toLanguageTag() : "";
-              boolean isPt = lang.toLowerCase(Locale.US).startsWith("pt");
+              String langLow = lang.toLowerCase(Locale.US).replace('_', '-');
+              String nameLow = v.getName() != null ? v.getName().toLowerCase(Locale.US) : "";
+              boolean isPt = langLow.startsWith("pt") || langLow.startsWith("por")
+                  || nameLow.contains("pt-br") || nameLow.contains("portuguese")
+                  || nameLow.contains("brasil") || nameLow.contains("brazil");
               if (!isPt) continue;
               JSObject row = new JSObject();
               row.put("engine", eng);
               row.put("engineLabel", engineLabel(eng));
               row.put("name", v.getName());
-              row.put("lang", lang);
+              row.put("lang", lang.isEmpty() ? "pt-BR" : lang);
               row.put("voiceURI", eng + "::" + v.getName());
-              String label = engineLabel(eng) + " · " + prettyLang(lang);
-              if (v.getName() != null) {
-                // Conta vozes pt do mesmo engine pra numerar Voz 1, 2...
-                label = engineLabel(eng) + " · " + prettyLang(lang) + " · " + v.getName();
-              }
-              row.put("label", label);
+              row.put("label", engineLabel(eng) + " · " + prettyLang(lang.isEmpty() ? "pt-BR" : lang)
+                  + (v.getName() != null ? " · " + v.getName() : ""));
               acc.put(row);
+              added++;
             }
+          }
+          // Engine instalado sem voz pt listada: ainda oferece o padrão do mecanismo
+          if (added == 0) {
+            JSObject row = new JSObject();
+            row.put("engine", eng);
+            row.put("engineLabel", engineLabel(eng));
+            row.put("name", "");
+            row.put("lang", "pt-BR");
+            row.put("voiceURI", eng + "::");
+            row.put("label", engineLabel(eng) + " · Português (Brasil) · padrão");
+            acc.put(row);
           }
         }
       } catch (Exception ignored) {
