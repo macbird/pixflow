@@ -711,7 +711,10 @@
       const GAME_MAX = 12;
       const DEFAULT = () => ({
         roster: [],
-        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true, sound: true, tts: true, voiceURI: "" },
+        config: {
+          startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true,
+          sound: true, tts: true, ttsWin: true, ttsOut: true, ttsCureh: true, ttsBoard: true, voiceURI: "",
+        },
         game: null,
         games: [],
         lastTable: null,
@@ -728,6 +731,10 @@
         c.sound = !!c.sound;
         if (c.tts == null) c.tts = c.sound !== false;
         c.tts = !!c.tts;
+        ["ttsWin", "ttsOut", "ttsCureh", "ttsBoard"].forEach((k) => {
+          if (c[k] == null) c[k] = true;
+          c[k] = !!c[k];
+        });
         if (c.voiceURI == null) c.voiceURI = "";
         c.voiceURI = String(c.voiceURI || "");
         delete c.cols3;
@@ -807,6 +814,15 @@
       }
       function soundOn() { return !!(state.config && state.config.sound); }
       function ttsOn() { return !!(state.config && state.config.tts); }
+      function ttsKindOn(kind) {
+        if (!ttsOn()) return false;
+        const c = state.config || {};
+        if (kind === "win") return c.ttsWin !== false;
+        if (kind === "out") return c.ttsOut !== false;
+        if (kind === "cureh") return c.ttsCureh !== false;
+        if (kind === "board") return c.ttsBoard !== false;
+        return true;
+      }
       function tone(ctx, freq, t0, dur, type, gain) {
         const o = ctx.createOscillator();
         const g = ctx.createGain();
@@ -910,11 +926,13 @@
         return name || fallback || "Jogador";
       }
       function announceWinner(playerId, kind) {
+        if (!ttsKindOn("win")) return;
         const name = playerSpeakName(playerId, "Vencedor");
         if (kind === "match") speak(name + " venceu a partida!");
         else speak(name + " ganhou a mão!");
       }
       function announceElims(ids) {
+        if (!ttsKindOn("out")) return;
         (ids || []).forEach((id) => {
           speak(playerSpeakName(id, "Jogador") + " está fora!");
         });
@@ -927,6 +945,7 @@
           .map((p) => p.playerId);
       }
       function announceCures(ids) {
+        if (!ttsKindOn("cureh")) return;
         const list = (ids || []).filter(Boolean);
         if (!list.length) return;
         if (list.length === 1) {
@@ -948,6 +967,10 @@
         }
         if (!ttsOn()) {
           toast("Ligue o TTS em Opções");
+          return;
+        }
+        if (!ttsKindOn("board")) {
+          toast("Cantar placar está desligado nas Opções");
           return;
         }
         stopSpeak();
@@ -1843,9 +1866,10 @@
               ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife, eliminated: p.eliminated })}
             </div>`);
           }
+          const canSingBoard = ttsKindOn("board");
           app.innerHTML = `
             <div class="board-stage" data-act="board-tap">${cards.join("")}</div>
-            <button type="button" class="board-sing" data-act="sing-score" aria-label="Cantar placar" title="Cantar placar">📣</button>
+            ${canSingBoard ? `<button type="button" class="board-sing" data-act="sing-score" aria-label="Cantar placar" title="Cantar placar">📣</button>` : ""}
             <div class="board-hint">Toque duas vezes para sair · celular no centro da mesa</div>`;
           return;
         }
@@ -1854,6 +1878,7 @@
         const fill = scoreFillOn() && !reorder;
         const cols = scoreColsEffective() || 3;
         const rows = Math.max(1, Math.ceil(g.participants.length / cols));
+        const canSing = ttsKindOn("board");
         const cards = g.participants.map((p) => {
           const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
           const lastlife = !p.eliminated && p.points === 1;
@@ -1873,7 +1898,7 @@
         const winnerPts = winnerPart ? winnerPart.points : 0;
         const gridStyle = fill ? `style="--score-cols:${cols};--score-rows:${rows}"` : "";
         app.innerHTML = `
-          ${topbar({ title: "Placar", sub: reorder ? "Reordenar" : "Mão " + g.hands.length, right: `<button class="iconbtn" data-act="sing-score" title="Cantar placar">📣</button><button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>` })}
+          ${topbar({ title: "Placar", sub: reorder ? "Reordenar" : "Mão " + g.hands.length, right: `${canSing ? `<button class="iconbtn" data-act="sing-score" title="Cantar placar">📣</button>` : ""}<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>` })}
           <div class="scroll${fill ? " score-fill-scroll" : ""}">
             ${winner ? `<div class="winner-banner${winBannerAnim ? " win-anim" : ""}"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
             ${reorder
@@ -1886,7 +1911,7 @@
           <div class="actionbar">
             ${reorder
               ? `<button class="btn btn-primary" data-act="toggle-game-reorder">✓ Concluir</button>`
-              : `<button class="btn btn-ghost" data-act="sing-score" title="Cantar placar">📣</button>
+              : `${canSing ? `<button class="btn btn-ghost" data-act="sing-score" title="Cantar placar">📣</button>` : ""}
                  ${g.finished || g.participants.length >= GAME_MAX ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
                  ${g.finished || g.participants.length < 2 ? "" : `<button class="btn btn-ghost" data-act="toggle-game-reorder" title="Reordenar">⇅</button>`}
                  ${g.finished
@@ -2173,8 +2198,22 @@
           <div class="row-opts"><span class="lab">TTS (fala)</span>
             <div class="toggle ${c.tts ? "on" : ""}" data-act="toggle-tts"><div class="k"></div></div>
           </div>
-          ${c.tts ? voiceOptionsHtml() : ""}
-          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas). Sons = efeitos; TTS = fala (vencedor, fora, cureh, placar).</div>
+          ${c.tts ? `
+          <div class="callout n" style="margin-top:2px">Escolha o que o app pode falar:</div>
+          <div class="row-opts"><span class="lab">Falar vencedor</span>
+            <div class="toggle ${c.ttsWin ? "on" : ""}" data-act="toggle-tts-kind" data-key="ttsWin"><div class="k"></div></div>
+          </div>
+          <div class="row-opts"><span class="lab">Falar quem saiu</span>
+            <div class="toggle ${c.ttsOut ? "on" : ""}" data-act="toggle-tts-kind" data-key="ttsOut"><div class="k"></div></div>
+          </div>
+          <div class="row-opts"><span class="lab">Falar cureh</span>
+            <div class="toggle ${c.ttsCureh ? "on" : ""}" data-act="toggle-tts-kind" data-key="ttsCureh"><div class="k"></div></div>
+          </div>
+          <div class="row-opts"><span class="lab">Cantar placar</span>
+            <div class="toggle ${c.ttsBoard ? "on" : ""}" data-act="toggle-tts-kind" data-key="ttsBoard"><div class="k"></div></div>
+          </div>
+          ${voiceOptionsHtml()}` : ""}
+          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas). Sons = efeitos. TTS = mestre da fala; cada item liga/desliga o que é anunciado.</div>
           <div class="rules" style="margin-top:8px"><span class="k win">Ganhou</span> mantém · <span class="k run">Correu</span> −${c.runVal} · <span class="k lose">Perdeu</span> −${c.loseVal}</div>`;
         return pageShell("Opções", body);
       }
@@ -2420,7 +2459,7 @@
             <div class="row-opts" style="width:100%"><span class="lab">Preencher tela</span>
               <div class="toggle ${state.config.scoreFill ? "on" : ""}" data-act="toggle-score-fill"><div class="k"></div></div>
             </div>
-            ${inGame ? '<button class="btn btn-ghost" data-act="sing-score" style="flex:1;justify-content:flex-start">📣 Cantar placar</button>' : ""}
+            ${inGame && ttsKindOn("board") ? '<button class="btn btn-ghost" data-act="sing-score" style="flex:1;justify-content:flex-start">📣 Cantar placar</button>' : ""}
             ${inGame ? '<button class="btn btn-ghost" data-act="board-only" style="flex:1;justify-content:flex-start">▣ Placar grande</button>' : ""}
             ${inGame ? '<button class="btn btn-ghost" data-act="reset-game" style="flex:1;justify-content:flex-start">↺ Reiniciar partida</button>' : ""}
             <button class="btn btn-ghost" data-act="export" style="flex:1;justify-content:flex-start">⇩ Exportar backup</button>
@@ -2779,6 +2818,15 @@
             save();
             renderModal();
             if (state.config.tts) { stopSpeak(); speak("TTS ligado."); }
+            break;
+          }
+          case "toggle-tts-kind": {
+            const key = t.getAttribute("data-key");
+            if (!["ttsWin", "ttsOut", "ttsCureh", "ttsBoard"].includes(key)) break;
+            state.config[key] = !state.config[key];
+            if (key === "ttsBoard" && !state.config.ttsBoard) stopSpeak();
+            save();
+            renderModal();
             break;
           }
           case "preview-voice": {
