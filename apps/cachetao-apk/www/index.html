@@ -609,25 +609,25 @@
         display: block;
       }
       body.board-only .board-stage .card .photo .ini {
-        font-size: clamp(1.4rem, 4.5vw, 2.8rem);
+        font-size: clamp(1.8rem, 5.5vw, 3.4rem);
       }
       body.board-only .board-stage .card .foot {
         position: absolute; left: 0; right: 0; bottom: 0;
         z-index: 2;
         display: flex; flex-direction: row;
         align-items: flex-end; justify-content: space-between;
-        gap: 4px;
-        padding: clamp(20px, 4vh, 34px) clamp(5px, 1.1vw, 9px) clamp(4px, .9vh, 8px);
-        background: linear-gradient(to top, rgba(6,14,11,.92) 0%, rgba(6,14,11,.72) 55%, rgba(6,14,11,0) 100%);
+        gap: 6px;
+        padding: clamp(28px, 5.5vh, 48px) clamp(7px, 1.4vw, 12px) clamp(6px, 1.2vh, 12px);
+        background: linear-gradient(to top, rgba(6,14,11,.94) 0%, rgba(6,14,11,.78) 55%, rgba(6,14,11,0) 100%);
         border: 0; box-shadow: none;
       }
       body.board-only .board-stage .card .foot .meta {
-        flex: 1; min-width: 0; gap: 3px;
+        flex: 1; min-width: 0; gap: 4px;
       }
       body.board-only .board-stage .card .foot .nm {
-        font-size: clamp(.62rem, 1.55vw, .9rem);
-        font-weight: 700;
-        line-height: 1.12;
+        font-size: clamp(.88rem, 2.35vw, 1.35rem);
+        font-weight: 800;
+        line-height: 1.1;
         white-space: normal;
         display: -webkit-box;
         -webkit-box-orient: vertical;
@@ -635,17 +635,18 @@
         overflow: hidden;
         text-overflow: ellipsis;
         word-break: break-word;
+        text-shadow: 0 1px 4px rgba(0,0,0,.55);
       }
       body.board-only .board-stage .card .foot .pt {
-        font-size: clamp(1.35rem, 4.2vw, 2.35rem);
+        font-size: clamp(2.1rem, 7vw, 4rem);
         font-weight: 900;
-        letter-spacing: -.02em;
-        line-height: 1;
+        letter-spacing: -.03em;
+        line-height: .95;
         flex: none;
-        text-shadow: 0 1px 3px rgba(0,0,0,.45);
+        text-shadow: 0 2px 8px rgba(0,0,0,.55);
       }
-      body.board-only .board-stage .pip { width: clamp(6px, 1.1vw, 9px); height: clamp(6px, 1.1vw, 9px); }
-      body.board-only .board-stage .record { gap: 3px; }
+      body.board-only .board-stage .pip { width: clamp(7px, 1.35vw, 11px); height: clamp(7px, 1.35vw, 11px); }
+      body.board-only .board-stage .record { gap: 4px; }
       body.board-only .board-stage .card.out { opacity: .42; }
       body.board-only .board-stage .card.leader {
         border-color: var(--gold);
@@ -654,10 +655,11 @@
       body.board-only .board-stage .card.leader .foot {
         background: linear-gradient(to top, rgba(40,28,6,.95) 0%, rgba(40,28,6,.7) 55%, rgba(40,28,6,0) 100%);
       }
-      body.board-only .board-stage .badge.star {
-        font-size: clamp(.52rem, 1.2vw, .72rem);
-        padding: 3px 7px;
-        top: 6px; left: 6px;
+      body.board-only .board-stage .badge.star,
+      body.board-only .board-stage .badge.l {
+        font-size: clamp(.62rem, 1.45vw, .88rem);
+        padding: 4px 9px;
+        top: 8px; left: 8px;
         z-index: 3;
       }
       body.board-only .board-stage .card.board-slot-empty {
@@ -669,8 +671,9 @@
       body.board-only .board-hint {
         position: fixed; left: 50%; bottom: calc(var(--sb) + 10px);
         transform: translateX(-50%) rotate(90deg);
-        font-size: .72rem; color: rgba(169,198,183,.55); pointer-events: none; z-index: 30;
-        opacity: 0; animation: boardHint 4.2s ease forwards;
+        font-size: .78rem; color: rgba(169,198,183,.62); pointer-events: none; z-index: 30;
+        white-space: nowrap;
+        opacity: 0; animation: boardHint 4.8s ease forwards;
       }
       @keyframes boardHint {
         0%, 12% { opacity: 0; }
@@ -691,7 +694,7 @@
       const GAME_MAX = 12;
       const DEFAULT = () => ({
         roster: [],
-        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true },
+        config: { startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true, sound: true },
         game: null,
         games: [],
         lastTable: null,
@@ -704,6 +707,8 @@
         c.scoreCols = [0, 2, 3].includes(Number(c.scoreCols)) ? Number(c.scoreCols) : 3;
         if (c.scoreFill == null) c.scoreFill = true;
         c.scoreFill = !!c.scoreFill;
+        if (c.sound == null) c.sound = true;
+        c.sound = !!c.sound;
         delete c.cols3;
         return c;
       }
@@ -771,7 +776,81 @@
       /* ---------------- Utils ---------------- */
       const uid = () => "x" + Math.random().toString(36).slice(2, 9);
       const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-      const buzz = (ms) => { if (navigator.vibrate) navigator.vibrate(ms); };
+      let audioCtx = null;
+      function ensureAudio() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+      function soundOn() { return !!(state.config && state.config.sound); }
+      function tone(ctx, freq, t0, dur, type, gain) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type || "sine";
+        o.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(gain || 0.08, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t0); o.stop(t0 + dur + 0.02);
+      }
+      function sfx(kind) {
+        if (!soundOn()) return;
+        try {
+          const ctx = ensureAudio();
+          if (!ctx) return;
+          const t0 = ctx.currentTime + 0.01;
+          if (kind === "tap") {
+            tone(ctx, 880, t0, 0.045, "triangle", 0.045);
+          } else if (kind === "hand") {
+            tone(ctx, 523, t0, 0.08, "triangle", 0.07);
+            tone(ctx, 784, t0 + 0.07, 0.1, "sine", 0.06);
+          } else if (kind === "elim") {
+            tone(ctx, 320, t0, 0.12, "sawtooth", 0.05);
+            tone(ctx, 180, t0 + 0.1, 0.18, "triangle", 0.06);
+          } else if (kind === "win") {
+            tone(ctx, 523, t0, 0.12, "triangle", 0.08);
+            tone(ctx, 659, t0 + 0.1, 0.12, "triangle", 0.08);
+            tone(ctx, 784, t0 + 0.2, 0.14, "sine", 0.09);
+            tone(ctx, 1046, t0 + 0.34, 0.22, "sine", 0.07);
+          }
+        } catch {}
+      }
+      const buzz = (ms) => {
+        if (navigator.vibrate) navigator.vibrate(ms);
+        if (ms <= 10) sfx("tap");
+      };
+      function speak(text, opts) {
+        if (!soundOn() || !text) return;
+        try {
+          const synth = window.speechSynthesis;
+          if (!synth || !window.SpeechSynthesisUtterance) return;
+          const u = new SpeechSynthesisUtterance(String(text));
+          u.lang = "pt-BR";
+          u.rate = (opts && opts.rate) || 1.02;
+          u.pitch = (opts && opts.pitch) || 1;
+          u.volume = 1;
+          try {
+            const voices = synth.getVoices() || [];
+            const pt = voices.find((v) => /^pt(-|_|$)/i.test(v.lang) && /BR/i.test(v.lang))
+              || voices.find((v) => /^pt(-|_|$)/i.test(v.lang));
+            if (pt) u.voice = pt;
+          } catch {}
+          synth.cancel();
+          // Android WebView: precisa de um tick após cancel / unlock de áudio
+          setTimeout(() => {
+            try { synth.speak(u); } catch {}
+          }, 60);
+        } catch {}
+      }
+      function announceWinner(playerId, kind) {
+        const pl = playerById(playerId);
+        const name = pl && String(pl.name || "").trim() ? String(pl.name).trim() : "Vencedor";
+        if (kind === "match") speak(name + " venceu a partida!");
+        else speak(name + " ganhou a mão!");
+      }
 
       function safePhotoSrc(src) {
         if (typeof src !== "string" || !src || src.length > 2500000) return null;
@@ -1119,6 +1198,7 @@
       }
 
       function runOutAndLeaderFx(anim, tok) {
+        if ((anim.out || []).length) sfx("elim");
         (anim.out || []).forEach((id) => {
           const card = findCardEl(id);
           bumpCardClass(card, "out-anim", tok, 900);
@@ -1234,8 +1314,13 @@
         runOutAndLeaderFx(anim, tok);
         if (anim.undo) runUndoFx(anim.undoIds, tok);
         if (anim.winBanner) {
+          sfx("win");
           fireConfetti();
+          const wid = state.game && state.game.winnerId;
+          if (wid) setTimeout(() => announceWinner(wid, "match"), 420);
           setTimeout(() => { winBannerAnim = false; }, 700);
+        } else if ((anim.out || []).length === 0 && Object.keys(ptsMap).length) {
+          sfx("hand");
         }
 
         // 1 ponto: se o card também tem −N, espera o delta sumir; senão roda já
@@ -1617,7 +1702,7 @@
           }
           app.innerHTML = `
             <div class="board-stage" data-act="board-tap">${cards.join("")}</div>
-            <div class="board-hint">Toque duas vezes para sair</div>`;
+            <div class="board-hint">Toque duas vezes para sair · celular no centro da mesa</div>`;
           return;
         }
         const reorder = !!state._gameReorder && g.participants.length >= 2 && !g.finished;
@@ -1716,8 +1801,7 @@
       function handleSystemBack() {
         if (ignorePop) return true;
         if (state._boardOnly) {
-          state._boardOnly = false;
-          render();
+          exitBoardOnly();
           return true;
         }
         if (state._gameReorder) {
@@ -1938,7 +2022,10 @@
           <div class="row-opts"><span class="lab">Preencher tela</span>
             <div class="toggle ${c.scoreFill ? "on" : ""}" data-act="toggle-score-fill"><div class="k"></div></div>
           </div>
-          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas).</div>
+          <div class="row-opts"><span class="lab">Sons</span>
+            <div class="toggle ${c.sound ? "on" : ""}" data-act="toggle-sound"><div class="k"></div></div>
+          </div>
+          <div class="callout n" style="margin-top:4px">Preencher estica as linhas pra caber na tela (melhor com 2 ou 3 colunas). Sons: toque, eliminação, vitória e fala do vencedor.</div>
           <div class="rules" style="margin-top:8px"><span class="k win">Ganhou</span> mantém · <span class="k run">Correu</span> −${c.runVal} · <span class="k lose">Perdeu</span> −${c.loseVal}</div>`;
         return pageShell("Opções", body);
       }
@@ -2255,9 +2342,31 @@
 
       /* ---------------- Events ---------------- */
       let boardTapAt = 0;
+      async function lockBoardOrientation() {
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock("portrait");
+          }
+        } catch {}
+      }
+      function unlockBoardOrientation() {
+        try {
+          if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+        } catch {}
+      }
+      function enterBoardOnly() {
+        state._boardOnly = true;
+        state._gameReorder = false;
+        boardTapAt = 0;
+        if (state.game) state.ui.screen = "score";
+        requestWakeLock();
+        lockBoardOrientation();
+        render();
+      }
       function exitBoardOnly() {
         if (!state._boardOnly) return;
         state._boardOnly = false;
+        unlockBoardOrientation();
         render();
       }
       document.addEventListener("keydown", (e) => {
@@ -2320,14 +2429,10 @@
         switch (act) {
           case "board-only": {
             closeModal();
-            state._boardOnly = true;
-            state._gameReorder = false;
-            boardTapAt = 0;
-            if (state.game) state.ui.screen = "score";
-            render();
+            enterBoardOnly();
             break;
           }
-          case "exit-board-only": state._boardOnly = false; render(); break;
+          case "exit-board-only": exitBoardOnly(); break;
           case "board-tap": break;
           case "same-table": closeModal(); replayLastTable(); break;
           case "menu": openModal({ type: "menu" }); break;
@@ -2501,6 +2606,13 @@
           }
           case "toggle-buyback": state.config.buyback = !state.config.buyback; save(); renderModal(); break;
           case "toggle-score-fill": state.config.scoreFill = !state.config.scoreFill; save(); render(); break;
+          case "toggle-sound": {
+            state.config.sound = !state.config.sound;
+            save();
+            renderModal();
+            if (state.config.sound) { ensureAudio(); sfx("tap"); }
+            break;
+          }
           case "set-score-cols": {
             const b = e.target.closest("button[data-cols]");
             if (!b) break;
@@ -2531,6 +2643,7 @@
               applyHand([...draft.selected], wid);
               draft = null; closeModal(); render(); buzz(18);
               const w = playerById(wid); toast((w && w.name ? w.name : "Vencedor") + " ganhou a mão");
+              if (!(state.game && state.game.finished)) announceWinner(wid, "hand");
               break;
             }
             openModal({ type: "handWinner" }); break;
@@ -2543,6 +2656,7 @@
             applyHand([...draft.selected], wid);
             draft = null; closeModal(); render(); buzz(18);
             const w = playerById(wid); toast((w && w.name ? w.name : "Vencedor") + " ganhou a mão");
+            if (!(state.game && state.game.finished)) announceWinner(wid, "hand");
             break;
           }
           case "undo": closeModal(); undoHand(); toast("Última mão desfeita"); break;
@@ -2643,7 +2757,12 @@
 
       // Pede tela cheia no primeiro toque (quando suportado sem atrito).
       let askedFs = false;
-      document.addEventListener("pointerdown", () => { if (askedFs) return; askedFs = true; requestWakeLock(); }, { once: false });
+      document.addEventListener("pointerdown", () => {
+        ensureAudio();
+        if (askedFs) return;
+        askedFs = true;
+        requestWakeLock();
+      }, { once: false });
 
       /* Voltar do sistema (Android / histórico): fecha telas em vez de sair do app */
       window.addEventListener("popstate", () => {
