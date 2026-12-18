@@ -679,6 +679,19 @@
         white-space: nowrap;
         opacity: 0; animation: boardHint 4.8s ease forwards;
       }
+      body.board-only .board-sing {
+        position: fixed; z-index: 35;
+        left: calc(10px + env(safe-area-inset-left, 0px));
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        width: 48px; height: 48px; border-radius: 14px;
+        border: 1px solid rgba(242,193,78,.45);
+        background: rgba(10,40,28,.88); color: var(--gold);
+        font-size: 1.25rem; display: grid; place-items: center;
+        box-shadow: 0 8px 20px rgba(0,0,0,.35);
+        transform: rotate(90deg);
+        pointer-events: auto;
+      }
+      body.board-only .board-sing:active { transform: rotate(90deg) scale(.96); }
       @keyframes boardHint {
         0%, 12% { opacity: 0; }
         20%, 70% { opacity: 1; }
@@ -901,6 +914,33 @@
       function announceElims(ids) {
         (ids || []).forEach((id) => {
           speak(playerSpeakName(id, "Jogador") + " está fora!");
+        });
+      }
+      function pointsPhrase(n) {
+        const v = Math.max(0, Number(n) || 0);
+        return v + (v === 1 ? " ponto" : " pontos");
+      }
+      function announceScoreboard() {
+        const g = state.game;
+        if (!g || !g.participants || !g.participants.length) {
+          toast("Sem placar pra cantar");
+          return;
+        }
+        if (!soundOn()) {
+          toast("Ligue os sons em Opções");
+          return;
+        }
+        stopSpeak();
+        ensureAudio();
+        const ordered = [...g.participants].sort((a, b) => {
+          if (!!a.eliminated !== !!b.eliminated) return a.eliminated ? 1 : -1;
+          return (b.points || 0) - (a.points || 0);
+        });
+        speak("Placar da mesa.");
+        ordered.forEach((p) => {
+          const name = playerSpeakName(p.playerId, "Jogador");
+          if (p.eliminated) speak(name + " está fora.");
+          else speak(name + ", " + pointsPhrase(p.points) + ".");
         });
       }
       function voiceOptionsHtml() {
@@ -1779,6 +1819,7 @@
           }
           app.innerHTML = `
             <div class="board-stage" data-act="board-tap">${cards.join("")}</div>
+            <button type="button" class="board-sing" data-act="sing-score" aria-label="Cantar placar" title="Cantar placar">📣</button>
             <div class="board-hint">Toque duas vezes para sair · celular no centro da mesa</div>`;
           return;
         }
@@ -1806,7 +1847,7 @@
         const winnerPts = winnerPart ? winnerPart.points : 0;
         const gridStyle = fill ? `style="--score-cols:${cols};--score-rows:${rows}"` : "";
         app.innerHTML = `
-          ${topbar({ title: "Placar", sub: reorder ? "Reordenar" : "Mão " + g.hands.length, right: `<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>` })}
+          ${topbar({ title: "Placar", sub: reorder ? "Reordenar" : "Mão " + g.hands.length, right: `<button class="iconbtn" data-act="sing-score" title="Cantar placar">📣</button><button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="menu">⋯</button>` })}
           <div class="scroll${fill ? " score-fill-scroll" : ""}">
             ${winner ? `<div class="winner-banner${winBannerAnim ? " win-anim" : ""}"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
             ${reorder
@@ -1819,7 +1860,8 @@
           <div class="actionbar">
             ${reorder
               ? `<button class="btn btn-primary" data-act="toggle-game-reorder">✓ Concluir</button>`
-              : `${g.finished || g.participants.length >= GAME_MAX ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
+              : `<button class="btn btn-ghost" data-act="sing-score" title="Cantar placar">📣</button>
+                 ${g.finished || g.participants.length >= GAME_MAX ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
                  ${g.finished || g.participants.length < 2 ? "" : `<button class="btn btn-ghost" data-act="toggle-game-reorder" title="Reordenar">⇅</button>`}
                  ${g.finished
                    ? `<button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
@@ -2349,6 +2391,7 @@
             <div class="row-opts" style="width:100%"><span class="lab">Preencher tela</span>
               <div class="toggle ${state.config.scoreFill ? "on" : ""}" data-act="toggle-score-fill"><div class="k"></div></div>
             </div>
+            ${inGame ? '<button class="btn btn-ghost" data-act="sing-score" style="flex:1;justify-content:flex-start">📣 Cantar placar</button>' : ""}
             ${inGame ? '<button class="btn btn-ghost" data-act="board-only" style="flex:1;justify-content:flex-start">▣ Placar grande</button>' : ""}
             ${inGame ? '<button class="btn btn-ghost" data-act="reset-game" style="flex:1;justify-content:flex-start">↺ Reiniciar partida</button>' : ""}
             <button class="btn btn-ghost" data-act="export" style="flex:1;justify-content:flex-start">⇩ Exportar backup</button>
@@ -2453,6 +2496,7 @@
       document.addEventListener("pointerup", (e) => {
         if (!state._boardOnly || modal) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (e.target && e.target.closest && e.target.closest("[data-act=sing-score], .board-sing")) return;
         const now = Date.now();
         if (now - boardTapAt < 420) {
           boardTapAt = 0;
@@ -2515,6 +2559,11 @@
             break;
           }
           case "exit-board-only": exitBoardOnly(); break;
+          case "sing-score": {
+            closeModal();
+            announceScoreboard();
+            break;
+          }
           case "board-tap": break;
           case "same-table": closeModal(); replayLastTable(); break;
           case "menu": openModal({ type: "menu" }); break;
