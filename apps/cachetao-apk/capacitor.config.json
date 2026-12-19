@@ -1,0 +1,11 @@
+{
+  "appId": "bot.cachetao.placar",
+  "appName": "Cachetão",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "cachetao-placar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cachetão Placar — wrapper Android",
+  "scripts": {
+    "sync-web": "cp ../cachetao/index.html www/index.html",
+    "build:apk": "npm run sync-web && npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/app": "^6.0.3",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4"
+  }
+}

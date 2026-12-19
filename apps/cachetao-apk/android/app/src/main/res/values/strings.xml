@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cachetão</string>
+    <string name="title_activity_main">Cachetão</string>
+    <string name="package_name">bot.cachetao.placar</string>
+    <string name="custom_url_scheme">bot.cachetao.placar</string>
+</resources>
