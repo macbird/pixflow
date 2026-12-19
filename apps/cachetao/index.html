@@ -289,6 +289,96 @@
       .seg button.on { background: var(--surface-3); color: var(--text); }
       .card.muted { opacity: .5; }
       .card.sel { border: 2px solid var(--win); }
+      /* Mano a mano */
+      .duel-wrap { position: relative; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+      body.score-fill .duel-wrap { flex: 1 1 auto; min-height: 0; margin: 0; }
+      .duel-head { flex: none; text-align: center; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--gold); font-size: .85rem; padding: 7px 10px; border-radius: 10px; background: linear-gradient(90deg, rgba(255,107,107,.2), rgba(242,193,78,.16), rgba(255,107,107,.2)); border: 1px solid rgba(242,193,78,.5); }
+      .duel-head b { color: #fff; letter-spacing: 0; }
+      body .grid.duel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      body.score-fill .grid.duel-grid { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+      body.score-fill .duel-grid .card { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+      body.score-fill .duel-grid .card .photo { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
+      .duel-grid .card { border-width: 2px; border-color: rgba(255,107,107,.55); }
+      .duel-grid .card .foot .nm { font-size: 1rem; }
+      .duel-grid .card .foot .pt { font-size: 1.35rem; }
+      .duel-vs { position: absolute; left: 50%; top: calc(50% + 20px); transform: translate(-50%, -50%); z-index: 3; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 1.1rem; color: #fff; background: radial-gradient(circle, #ff6b6b, #8a1c1c); box-shadow: 0 0 0 3px rgba(242,193,78,.85), 0 0 22px rgba(255,107,107,.7); pointer-events: none; animation: vsPulse 1.3s ease-in-out infinite; }
+      @keyframes vsPulse { 50% { transform: translate(-50%, -50%) scale(1.1); box-shadow: 0 0 0 3px rgba(242,193,78,.85), 0 0 40px rgba(255,107,107,1); } }
+      .duel-anim .duel-grid > .card:nth-child(1) { animation: duelL .6s cubic-bezier(.2,.9,.3,1.2); }
+      .duel-anim .duel-grid > .card:nth-child(2) { animation: duelR .6s cubic-bezier(.2,.9,.3,1.2); }
+      @keyframes duelL { from { transform: translateX(-70%); opacity: 0; } }
+      @keyframes duelR { from { transform: translateX(70%); opacity: 0; } }
+      .duel-out-h { flex: none; margin-top: 4px !important; }
+      body .grid.duel-out { flex: none; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+      .duel-out .card .photo { aspect-ratio: 1 / 1; }
+      .duel-out .card .foot { padding: 3px 5px; }
+      .duel-out .card .foot .nm { font-size: .62rem; }
+      .duel-out .card .foot .pt { font-size: .72rem; }
+      .duel-out .card .foot .meta > :not(.nm), .duel-out .badge { display: none; }
+      /* Tela da final (por cima do placar) */
+      .final-ov { position: fixed; inset: 0; z-index: 40; display: flex; align-items: stretch; justify-content: center; padding: calc(var(--st, 0px) + 12px) 12px calc(var(--sb, 0px) + 12px); background: rgba(3,18,13,.6); -webkit-backdrop-filter: blur(8px) saturate(.7); backdrop-filter: blur(8px) saturate(.7); animation: finalIn .25s ease-out; }
+      @keyframes finalIn { from { opacity: 0; } }
+      .final-ov.still { animation: none; }
+      .final-box { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+      .final-top { display: flex; gap: 8px; align-items: center; flex: none; }
+      .final-top .duel-head { flex: 1; min-width: 0; }
+      .final-q { flex: none; display: flex; justify-content: space-between; align-items: baseline; font-size: 1.15rem; font-weight: 800; padding: 0 2px; }
+      .final-q span { font-size: .78rem; font-weight: 600; color: var(--dim); }
+      .final-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
+      .final-stage .grid.duel-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+      .final-stage .duel-vs { top: 50%; }
+      body .grid.duel-grid.final-n3, body .grid.duel-grid.final-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .final-n3 > .card:nth-child(3) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); }
+      .final-card { height: 100%; min-height: 0; display: flex; flex-direction: column; cursor: pointer; transition: transform .15s ease, opacity .15s ease, border-color .15s ease; }
+      .final-card .photo { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
+      .final-card.picked { border-color: var(--gold) !important; box-shadow: 0 0 0 3px rgba(242,193,78,.55), 0 0 26px rgba(242,193,78,.45); transform: scale(1.02); }
+      .final-card.loses { opacity: .55; }
+      .final-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+      .final-actions { flex: none; display: flex; flex-direction: column; gap: 8px; }
+      .final-actions .btn-primary { min-height: 52px; font-size: 1.05rem; }
+      .final-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+      .final-links .linkbtn { min-height: 40px; }
+      .final-chip { white-space: nowrap; }
+      body.board-only .final-ov { display: none; }
+      body.final-open .stop-speak { bottom: auto; top: calc(var(--st, 0px) + 70px); }
+      /* Livras / acordo */
+      .livra-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+      .livra-chip { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; font-weight: 700; padding: 3px 4px 3px 10px; border-radius: 999px; background: rgba(6,24,18,.85); border: 1px solid rgba(242,193,78,.45); }
+      .livra-chip.off { opacity: .55; border-style: dashed; }
+      .livra-chip .livra-edit { color: inherit; font-weight: 700; padding: 0 2px; min-height: 32px; text-align: left; }
+      .livra-chip button { appearance: none; border: 0; background: none; color: var(--lose); font: inherit; font-weight: 900; min-width: 32px; min-height: 32px; cursor: pointer; }
+      body .grid.mini-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+      .card.mini .photo { aspect-ratio: 1 / 1; }
+      .card.mini .foot { padding: 4px 6px; }
+      .card.mini .foot .nm { font-size: .75rem; }
+      .prize-row span small { display: block; font-size: .72rem; color: var(--dim); margin-top: 2px; }
+      .prize-row span .nm { color: var(--ink, #fff); font-size: .95rem; }
+      .prize-row.fin { border-color: rgba(242,193,78,.45); }
+      .prize-row b.neg { color: var(--lose); }
+      .acordo-box { margin-top: 10px; text-align: left; }
+      /* Prêmio */
+      .prize-chip { white-space: nowrap; }
+      .winner-banner .prize { margin-top: 8px; font-size: 1.05rem; font-weight: 900; color: var(--gold); }
+      .prize-box { display: grid; gap: 8px; }
+      .prize-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+      .prize-row span { color: var(--dim); }
+      .prize-row b { font-size: 1.05rem; }
+      .prize-row.champ { border-color: rgba(242,193,78,.6); background: rgba(242,193,78,.12); }
+      .prize-row.champ b { color: var(--gold); font-size: 1.5rem; }
+      .prize-in { width: 110px; min-height: 40px; font: inherit; font-size: 16px; text-align: right; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: inherit; }
+      .prize-prev { font-size: .8rem; color: var(--dim); margin: -2px 2px 4px; }
+      /* Parar fala (TTS) */
+      .stop-speak { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + var(--sb, 0px)); z-index: 9000; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(242,193,78,.7); background: rgba(6,24,18,.94); color: #fff; font: inherit; font-weight: 800; font-size: .9rem; box-shadow: 0 8px 22px rgba(0,0,0,.5); cursor: pointer; animation: stopSpeakIn .18s ease-out; }
+      .stop-speak .x { color: var(--gold); }
+      .stop-speak .ic { animation: stopSpeakPulse 1s ease-in-out infinite; }
+      @keyframes stopSpeakIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+      @keyframes stopSpeakPulse { 50% { opacity: .35; } }
+      body.board-only .stop-speak { bottom: auto; top: 50%; left: calc(36px + var(--sl, 0px)); transform: translate(-50%, -50%) rotate(90deg); animation: none; }
+      /* Segurar / arrastar card no placar */
+      .card.lifting { transform: scale(.95); transition: transform .15s ease; box-shadow: 0 0 0 2px var(--gold); }
+      .card.drag-src { opacity: .25; outline: 2px dashed var(--gold); outline-offset: -2px; }
+      .card.drag-ghost { position: fixed; z-index: 9999; pointer-events: none; margin: 0; transform: scale(1.05) rotate(-2deg); box-shadow: 0 16px 34px rgba(0,0,0,.6); border-color: var(--gold); opacity: .95; }
+      body.card-dragging { user-select: none; -webkit-user-select: none; }
+      body.card-dragging .scroll { overscroll-behavior: contain; }
       .card.win { border: 2px solid var(--gold); }
       .card.win .foot { background: rgba(242,193,78,.16); }
       .card.out { opacity: .55; border-style: dashed; }
@@ -343,6 +433,13 @@
       .badge.m { color: var(--dim); }
       .check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; color: #062017; font-weight: 900; font-size: .8rem; display: grid; place-items: center; background: var(--win); }
       .check.gold { background: var(--gold); }
+      /* Carteador da vez */
+      .dealer { position: absolute; top: 6px; right: 6px; z-index: 2; font: inherit; font-size: .58rem; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; padding: 2px 7px; border-radius: 7px; border: 0; background: #f4efe3; color: #10241c; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+      button.dealer { cursor: pointer; }
+      body.cols3 .dealer { font-size: .48rem; padding: 1px 4px; top: 3px; right: 3px; }
+      .dealer-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 12px; font-size: .9rem; color: var(--dim); }
+      .dealer-line b { color: inherit; filter: brightness(1.4); }
+      .hist-hand .hd { font-size: .75rem; color: var(--dim); margin: -4px 0 6px; }
 
       .add { border: 1.5px dashed rgba(242,193,78,.55); border-radius: 12px; aspect-ratio: 16/9; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--gold); gap: 2px; cursor: pointer; }
       .add .pl { font-size: 1.5rem; line-height: 1; }
@@ -713,7 +810,8 @@
         roster: [],
         config: {
           startingPoints: 10, runVal: 1, loseVal: 2, buyback: false, scoreCols: 3, scoreFill: true,
-          sound: true, tts: true, ttsWin: true, ttsOut: true, ttsCureh: true, ttsBoard: true, voiceURI: "",
+          sound: true, tts: true, ttsWin: true, ttsOut: true, ttsCureh: true, ttsBoard: true, ttsDealer: true, ttsDuel: true, voiceURI: "",
+          prizeEntry: 0, prizeHouseMode: "pct", prizeHouse: 10, finalSize: 2,
         },
         game: null,
         games: [],
@@ -731,10 +829,18 @@
         c.sound = !!c.sound;
         if (c.tts == null) c.tts = c.sound !== false;
         c.tts = !!c.tts;
-        ["ttsWin", "ttsOut", "ttsCureh", "ttsBoard"].forEach((k) => {
+        ["ttsWin", "ttsOut", "ttsCureh", "ttsBoard", "ttsDealer", "ttsDuel"].forEach((k) => {
           if (c[k] == null) c[k] = true;
           c[k] = !!c[k];
         });
+        // Prêmio: entrada por jogador e parte da casa (% do total ou R$ fixo)
+        c.prizeEntry = Math.max(0, Number(c.prizeEntry) || 0);
+        c.prizeHouseMode = c.prizeHouseMode === "fixed" ? "fixed" : "pct";
+        if (c.prizeHouse == null) c.prizeHouse = 10;
+        c.prizeHouse = Math.max(0, Number(c.prizeHouse) || 0);
+        if (c.prizeHouseMode === "pct") c.prizeHouse = Math.min(100, c.prizeHouse);
+        // Final: a tela de decisão abre quando sobram N jogadores (2 = mano a mano)
+        c.finalSize = [2, 3, 4].includes(Number(c.finalSize)) ? Number(c.finalSize) : 2;
         if (c.voiceURI == null) c.voiceURI = "";
         c.voiceURI = String(c.voiceURI || "");
         delete c.cols3;
@@ -755,6 +861,7 @@
       let scoreAnimTok = 0;
       let joinAnimId = null;
       let winBannerAnim = false;
+      let duelAnim = false; // entrada da tela de mano a mano
       let modalHistDepth = 0;
       let ignorePop = false;
       const PAGE_MODALS = { ranking: 1, games: 1, gameDetail: 1, history: 1, menu: 1, options: 1, addToGame: 1 };
@@ -821,6 +928,8 @@
         if (kind === "out") return c.ttsOut !== false;
         if (kind === "cureh") return c.ttsCureh !== false;
         if (kind === "board") return c.ttsBoard !== false;
+        if (kind === "dealer") return c.ttsDealer !== false;
+        if (kind === "duel") return c.ttsDuel !== false;
         return true;
       }
       function tone(ctx, freq, t0, dur, type, gain) {
@@ -848,6 +957,10 @@
           } else if (kind === "elim") {
             tone(ctx, 320, t0, 0.12, "sawtooth", 0.05);
             tone(ctx, 180, t0 + 0.1, 0.18, "triangle", 0.06);
+          } else if (kind === "duel") {
+            tone(ctx, 196, t0, 0.18, "sawtooth", 0.05);
+            tone(ctx, 196, t0 + 0.22, 0.18, "sawtooth", 0.05);
+            tone(ctx, 294, t0 + 0.44, 0.35, "triangle", 0.08);
           } else if (kind === "win") {
             tone(ctx, 523, t0, 0.12, "triangle", 0.08);
             tone(ctx, 659, t0 + 0.1, 0.12, "triangle", 0.08);
@@ -935,9 +1048,28 @@
         const pt = all.filter((v) => /BR/i.test(v.lang || "") || /Brasil/i.test(v.label || ""));
         return pt[0] || all[0] || null;
       }
+      // Geração da fila: ao parar, as falas antigas que ainda terminarem são ignoradas.
+      let speakGen = 0;
+      /* Botão flutuante "Parar fala" enquanto o app fala */
+      function setSpeaking(on) {
+        let el = document.getElementById("stop-speak");
+        if (!on) { if (el) el.remove(); return; }
+        if (el) return;
+        el = document.createElement("button");
+        el.type = "button";
+        el.id = "stop-speak";
+        el.className = "stop-speak";
+        el.setAttribute("data-act", "stop-speak");
+        el.setAttribute("aria-label", "Parar fala");
+        el.innerHTML = '<span class="ic" aria-hidden="true">🔊</span> Parar fala <span class="x" aria-hidden="true">✕</span>';
+        document.body.appendChild(el);
+      }
+      function isSpeaking() { return speakBusy || speakQ.length > 0; }
       function stopSpeak() {
+        speakGen++;
         speakQ.length = 0;
         speakBusy = false;
+        setSpeaking(false);
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {}
         const plugin = nativeTtsPlugin();
         if (plugin && plugin.stop) {
@@ -947,9 +1079,11 @@
       async function drainSpeak() {
         if (speakBusy) return;
         const next = speakQ.shift();
-        if (!next) return;
+        if (!next) { setSpeaking(false); return; }
         speakBusy = true;
-        const done = () => { speakBusy = false; drainSpeak(); };
+        setSpeaking(true);
+        const gen = speakGen;
+        const done = () => { if (gen !== speakGen) return; speakBusy = false; drainSpeak(); };
         const plugin = nativeTtsPlugin();
         if (plugin && plugin.speak) {
           try {
@@ -967,6 +1101,7 @@
           } catch {
             // cai no web
           }
+          if (gen !== speakGen) return; // parado no meio: não cai pra fala web
         }
         try {
           const synth = window.speechSynthesis;
@@ -986,6 +1121,7 @@
           u.onend = done;
           u.onerror = done;
           setTimeout(() => {
+            if (gen !== speakGen) return;
             try { synth.speak(u); } catch { done(); }
           }, 40);
         } catch {
@@ -1031,6 +1167,21 @@
           const names = list.map((id) => playerSpeakName(id, "Jogador")).join(", ");
           speak("Cureh: " + names + ".");
         }
+      }
+      function announceDuel() {
+        if (!ttsKindOn("duel")) return;
+        const a = participantsAlive();
+        if (a.length < 2) return;
+        const names = a.map((p) => playerSpeakName(p.playerId, "Jogador"));
+        if (a.length === 2) speak("Mano a mano! " + names[0] + " contra " + names[1] + ".");
+        else speak("Final! " + names.slice(0, -1).join(", ") + " e " + names[names.length - 1] + ".");
+      }
+      function announceDealer() {
+        if (!ttsKindOn("dealer")) return;
+        const g = state.game;
+        if (!g || g.finished) return;
+        const d = dealerOf(g);
+        if (d) speak(playerSpeakName(d, "Jogador") + " dá as cartas.");
       }
       function pointsPhrase(n) {
         const v = Math.max(0, Number(n) || 0);
@@ -1201,12 +1352,183 @@
       function participantsAlive() {
         return state.game ? state.game.participants.filter((p) => !p.eliminated) : [];
       }
+      /** Carteador da vez: g.dealerId; se sumiu ou foi eliminado, o próximo vivo na ordem da mesa. */
+      function dealerOf(g) {
+        if (!g || !g.participants || !g.participants.length) return null;
+        const ps = g.participants;
+        const i = ps.findIndex((p) => p.playerId === g.dealerId);
+        if (i < 0) { const a = ps.find((p) => !p.eliminated); return a ? a.playerId : null; }
+        for (let k = 0; k < ps.length; k++) {
+          const p = ps[(i + k) % ps.length];
+          if (!p.eliminated) return p.playerId;
+        }
+        return null;
+      }
+      /* ---------------- Final (mano a mano / final com 3+) ---------------- */
+      function finalSize() { return (state.config && state.config.finalSize) || 2; }
+      /** Está na final? Sobrou entre 2 e N jogadores, depois de alguém sair. */
+      function inFinal(g) {
+        if (!g || g.finished) return false;
+        const alive = g.participants.filter((p) => !p.eliminated).length;
+        return alive >= 2 && alive <= finalSize() && alive < g.participants.length;
+      }
+      function finalTitle(n) { return n === 2 ? "⚔️ Mano a mano" : "🔥 Final · " + n + " jogadores"; }
+      let finalPick = null; // vencedor marcado na tela da final (ainda não confirmado)
+
+      /* ---------------- Livras e acordo ----------------
+         Livra: um finalista "livrou" um jogador que podia sair. Quem livrou e chegou
+         na final paga o valor da entrada ao livrado. No acordo, os finalistas dividem
+         o prêmio (igual ou pelos pontos) e cada um desconta as próprias livras. */
+      function finalistsOf(g) {
+        if (!g) return [];
+        // Finalistas = quem está vivo agora; depois do fim, quem estava vivo na última mão.
+        if (g.finished && Array.isArray(g.finalists) && g.finalists.length) return g.finalists.slice();
+        return g.participants.filter((p) => !p.eliminated).map((p) => p.playerId);
+      }
+      function livrasOf(g) { return (g && Array.isArray(g.livras)) ? g.livras : []; }
+      function nameOfId(id) { const p = playerById(id); return (p && p.name) || "?"; }
+      /** Divide o prêmio entre os finalistas: "equal" ou "points" (proporcional aos pontos). */
+      function splitPool(pool, ids, mode, ptsOf) {
+        const out = {};
+        if (!ids.length) return out;
+        const cents = Math.round(pool * 100);
+        let weights = ids.map((id) => (mode === "points" ? Math.max(0, ptsOf(id)) : 1));
+        if (!weights.some((w) => w > 0)) weights = ids.map(() => 1);
+        const sum = weights.reduce((a, b) => a + b, 0);
+        let given = 0;
+        ids.forEach((id, i) => { const c = Math.floor((cents * weights[i]) / sum); out[id] = c; given += c; });
+        for (let i = 0; given < cents; i = (i + 1) % ids.length) { out[ids[i]] += 1; given += 1; } // sobra de centavos
+        ids.forEach((id) => (out[id] = out[id] / 100));
+        return out;
+      }
+      /**
+       * Acerto do prêmio. acordoMode: null (vale o vencedor) ou "equal"/"points" (acordo).
+       * Retorna linhas por jogador: share (parte do prêmio), out (livras pagas), inn (livras recebidas), net.
+       */
+      /** Livras válidas agrupadas por livrado: [{ to, froms: [finalistas que livraram] }] */
+      function livraGroups(g, fin) {
+        const map = new Map();
+        livrasOf(g).forEach((l) => {
+          if (!fin.includes(l.from)) return;
+          if (!map.has(l.to)) map.set(l.to, []);
+          const arr = map.get(l.to);
+          if (!arr.includes(l.from)) arr.push(l.from);
+        });
+        return [...map.entries()].map(([to, froms]) => ({ to, froms }));
+      }
+      function settlementOf(g, acordoMode) {
+        const pz = prizeOf(g);
+        if (!g || !pz || !(pz.total > 0)) return null;
+        const fin = finalistsOf(g);
+        const pts = {};
+        g.participants.forEach((p) => (pts[p.playerId] = p.points));
+        const mode = acordoMode || (g.acordo && g.acordo.mode) || null;
+        const ptsOf = (id) => (g.acordo && g.acordo.pts && g.acordo.pts[id] != null ? g.acordo.pts[id] : pts[id] || 0);
+        // Livras que valem: só de quem livrou e chegou na final.
+        // Livra em comum (dois ou mais finalistas livraram o mesmo jogador) conta uma vez só.
+        const groups = livraGroups(g, fin);
+        const livrasTotal = round2(groups.length * pz.entry);
+        // Acordo: as livras saem do prêmio antes e o resto é dividido — os finalistas
+        // ficam iguais, não importa quem livrou. Sem acordo: o campeão leva o prêmio
+        // e cada finalista paga as próprias livras.
+        const pool = mode ? round2(pz.champion - livrasTotal) : pz.champion;
+        let shares = {};
+        if (mode) shares = splitPool(pool, fin, mode, ptsOf);
+        else if (g.finished && g.winnerId) shares[g.winnerId] = pz.champion;
+        const rows = {};
+        const row = (id) => (rows[id] = rows[id] || { id, share: 0, out: [], inn: [], net: 0 });
+        Object.keys(shares).forEach((id) => (row(id).share = shares[id]));
+        fin.forEach((id) => row(id));
+        groups.forEach((gr) => {
+          gr.froms.forEach((f) => row(f).out.push({ to: gr.to, k: gr.froms.length }));
+          row(gr.to).inn.push(gr.froms);
+        });
+        Object.values(rows).forEach((r) => {
+          // Sem acordo cada finalista paga as próprias livras (em comum: dividida entre quem livrou).
+          // No acordo a livra já saiu do prêmio antes da divisão.
+          const paid = mode ? 0 : r.out.reduce((a, o) => a + pz.entry / o.k, 0);
+          r.paid = round2(paid);
+          r.net = round2(r.share - paid + r.inn.length * pz.entry);
+        });
+        return { pz, mode, entry: pz.entry, finalists: fin, livrasTotal, livraCount: groups.length, pool, rows: Object.values(rows) };
+      }
+      /** Etiquetas: uma por livrado (em comum mostra "A + B livraram X"). */
+      function livraChips(g) {
+        const fin = finalistsOf(g);
+        const map = new Map();
+        livrasOf(g).forEach((l) => {
+          if (!map.has(l.to)) map.set(l.to, []);
+          const arr = map.get(l.to);
+          if (!arr.includes(l.from)) arr.push(l.from);
+        });
+        // Só mostra quem está na final: livra de quem já saiu não aparece
+        return [...map.entries()]
+          .map(([to, froms]) => ({ to, froms: froms.filter((f) => fin.includes(f)), counts: true }))
+          .filter((c) => c.froms.length);
+      }
+      function settlementRowsHtml(st) {
+        if (!st) return "";
+        const fin = st.finalists;
+        const order = st.rows.slice().sort((a, b) => (fin.includes(b.id) - fin.includes(a.id)) || b.net - a.net);
+        return order.map((r) => {
+          const parts = [];
+          if (r.share) parts.push((st.mode ? "parte " : "prêmio ") + money(r.share));
+          if (r.out.length) {
+            const who = r.out.map((o) => nameOfId(o.to) + (o.k > 1 ? " (em comum)" : "")).join(", ");
+            parts.push(st.mode ? "livrou " + who : "− livras " + money(r.paid) + " (" + who + ")");
+          }
+          if (r.inn.length) parts.push("+ livra de " + r.inn.map((fs) => fs.map(nameOfId).join(" + ")).join(", "));
+          return `<div class="prize-row${fin.includes(r.id) ? " fin" : ""}"><span><b class="nm">${esc(nameOfId(r.id))}</b><small>${esc(parts.join(" · ") || "—")}</small></span><b class="${r.net < 0 ? "neg" : ""}">${esc(money(r.net))}</b></div>`;
+        }).join("");
+      }
+
+      /* ---------------- Prêmio (entrada × jogadores − casa) ---------------- */
+      const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+      function money(n) {
+        const v = round2(n);
+        try { return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+        catch { return "R$ " + String(v).replace(".", ","); }
+      }
+      function prizeOn() { return (Number(state.config.prizeEntry) || 0) > 0; }
+      function computePrize(n) {
+        const c = state.config;
+        const entry = round2(Math.max(0, Number(c.prizeEntry) || 0));
+        const players = Math.max(0, n | 0);
+        const total = round2(entry * players);
+        const mode = c.prizeHouseMode === "fixed" ? "fixed" : "pct";
+        const hv = Math.max(0, Number(c.prizeHouse) || 0);
+        const house = mode === "pct" ? round2((total * Math.min(100, hv)) / 100) : Math.min(round2(hv), total);
+        return { entry, players, total, houseMode: mode, houseVal: hv, house, champion: round2(total - house) };
+      }
+      /** Prêmio da partida: ao vivo enquanto rola; congelado quando termina (fica no histórico). */
+      function prizeOf(g) {
+        if (!g) return null;
+        if (g.finished) {
+          if (g.prizeFinal === undefined) g.prizeFinal = prizeOn() ? computePrize(g.participants.length) : null;
+          return g.prizeFinal;
+        }
+        delete g.prizeFinal;
+        return prizeOn() ? computePrize(g.participants.length) : null;
+      }
+      function houseLabel(pz) {
+        return pz.houseMode === "pct" ? "Casa (" + String(round2(pz.houseVal)).replace(".", ",") + "%)" : "Casa (valor fixo)";
+      }
+
+      function nextDealerAfter(g, id) {
+        const ps = g.participants;
+        const i = ps.findIndex((p) => p.playerId === id);
+        for (let k = 1; k <= ps.length; k++) {
+          const p = ps[(i + k) % ps.length];
+          if (!p.eliminated) return p.playerId;
+        }
+        return null;
+      }
       function playerById(id) { return state.roster.find((p) => p.id === id); }
 
       function computeRanking() {
         const map = new Map();
         const ensure = (id, name) => {
-          if (!map.has(id)) map.set(id, { id, name: name || "?", wins: 0, games: 0 });
+          if (!map.has(id)) map.set(id, { id, name: name || "?", wins: 0, games: 0, prize: 0 });
           const row = map.get(id);
           if (name && name !== "?" && (row.name === "?" || !row.name)) row.name = name;
           return row;
@@ -1221,6 +1543,12 @@
             const row = ensure(p.playerId, name);
             row.games += 1;
             if (gm.winnerId && gm.winnerId === p.playerId) row.wins += 1;
+            if (Array.isArray(gm.settle)) {
+              const sr = gm.settle.find((x) => x.id === p.playerId);
+              if (sr && sr.net) row.prize = round2(row.prize + sr.net);
+            } else if (gm.winnerId === p.playerId && gm.prize && gm.prize.champion > 0) {
+              row.prize = round2(row.prize + gm.prize.champion);
+            }
           });
         });
         return [...map.values()].sort((a, b) => b.wins - a.wins || b.games - a.games || fold(a.name).localeCompare(fold(b.name), "pt"));
@@ -1244,6 +1572,11 @@
           config: { startingPoints: state.config.startingPoints, runVal: state.config.runVal, loseVal: state.config.loseVal },
           participants: g.participants.map((p) => ({ playerId: p.playerId, points: p.points, eliminated: p.eliminated })),
           winnerId: g.finished ? g.winnerId : null,
+          prize: prizeOf(g),
+          finalists: g.finalists ? g.finalists.slice() : null,
+          livras: livrasOf(g).map((l) => ({ from: l.from, to: l.to })),
+          acordo: g.acordo ? JSON.parse(JSON.stringify(g.acordo)) : null,
+          settle: g.finished ? (() => { const st = settlementOf(g); return st ? st.rows.map((r) => ({ id: r.id, net: r.net })) : null; })() : null,
           meta,
           hands: JSON.parse(JSON.stringify(g.hands)),
         };
@@ -1293,6 +1626,7 @@
           hands: [],
           finished: false,
           winnerId: null,
+          dealerId: selectedIds[0] || null,
           startedAt: Date.now(),
         };
         state.ui.screen = "score";
@@ -1333,9 +1667,14 @@
           pts[p.playerId] = { from, to: p.points };
         });
         if (opts.winBanner) winBannerAnim = true;
-        const hasFx = Object.keys(pts).length || out.length || leader.length || lastlife.length || opts.undo || opts.winBanner;
+        // Mano a mano: passou de 3+ vivos para exatamente 2
+        const aliveBefore = Object.keys(beforePts).filter((id) => !(beforeElim && beforeElim[id])).length;
+        const aliveAfter = participantsAlive().length;
+        const duel = !opts.undo && !g.finished && aliveBefore > finalSize() && aliveAfter >= 2 && aliveAfter <= finalSize();
+        if (duel) { duelAnim = true; state._finalMin = false; finalPick = null; }
+        const hasFx = Object.keys(pts).length || out.length || leader.length || lastlife.length || opts.undo || opts.winBanner || duel;
         scoreAnim = hasFx
-          ? { pts, out, leader, lastlife, undo: !!opts.undo, undoIds: opts.undo ? changed : [], winBanner: !!opts.winBanner }
+          ? { pts, out, leader, lastlife, undo: !!opts.undo, undoIds: opts.undo ? changed : [], winBanner: !!opts.winBanner, duel }
           : null;
       }
 
@@ -1358,6 +1697,8 @@
       function applyHand(selectedIds, winnerId) {
         const g = state.game;
         const snapshot = {};
+        const dealerId = dealerOf(g);
+        const aliveIdsBefore = participantsAlive().map((p) => p.playerId);
         const { beforePts, beforeLeaders, beforeElim, beforeFinished } = captureAnimBefore();
         g.participants.forEach((p) => {
           snapshot[p.playerId] = { points: p.points, eliminated: p.eliminated };
@@ -1372,11 +1713,13 @@
         });
         const after = {};
         g.participants.forEach((p) => (after[p.playerId] = p.points));
-        g.hands.push({ selected: selectedIds.slice(), winnerId, snapshot, after });
+        g.hands.push({ selected: selectedIds.slice(), winnerId, snapshot, after, dealerId });
+        if (dealerId) g.dealerId = nextDealerAfter(g, dealerId);
         const alive = participantsAlive();
         if (alive.length <= 1) {
           g.finished = true;
           g.winnerId = alive[0] ? alive[0].playerId : null;
+          g.finalists = aliveIdsBefore; // quem disputou a última mão (vale para as livras)
           rememberTable(g.participants.map((p) => p.playerId));
         }
         queueScoreAnim(beforePts, beforeLeaders, beforeElim, {
@@ -1390,6 +1733,8 @@
         const g = state.game;
         if (!g || !g.hands.length) return;
         const last = g.hands.pop();
+        if (last.dealerId) g.dealerId = last.dealerId;
+        delete g.acordo; delete g.prizeFinal; delete g.finalists;
         const start = state.config.startingPoints;
         const run = state.config.runVal;
         const { beforePts, beforeLeaders, beforeElim } = captureAnimBefore();
@@ -1575,6 +1920,12 @@
         if (!anim.undo && !anim.winBanner) {
           const cures = cureIds();
           if (cures.length) announceCures(cures);
+          if (anim.duel) {
+            sfx("duel");
+            announceDuel();
+            setTimeout(() => { duelAnim = false; }, 900);
+          }
+          announceDealer();
         }
 
         // 1 ponto: se o card também tem −N, espera o delta sumir; senão roda já
@@ -1705,6 +2056,7 @@
           ? { id: filterEl.id, start: filterEl.selectionStart, end: filterEl.selectionEnd }
           : null;
         const s = state.ui.screen;
+        document.body.classList.remove("final-open");
         if (s === "home") renderHome();
         else if (s === "roster") renderRoster();
         else if (s === "newgame") renderNewGame();
@@ -1930,12 +2282,57 @@
         return `<div class="foot"><div class="meta"><span class="nm">${esc(name)}</span>${rec}</div><span class="pt-wrap"><span class="${ptCls}"${ptId}${ptStyle}>${shown}</span></span></div>`;
       }
 
+      /** Tela da final por cima do placar (fundo desfocado): marca quem ganhou a mão ali mesmo. */
+      function finalOverlayHtml(g, pz, dealer, still) {
+        const alive = g.participants.filter((p) => !p.eliminated);
+        const n = alive.length;
+        const cards = alive.map((p) => {
+          const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
+          const lastlife = p.points === 1;
+          const picked = finalPick === p.playerId;
+          const loses = finalPick && !picked;
+          const badge = picked
+            ? '<span class="badge g">★ vence</span>'
+            : loses ? `<span class="badge l">perde −${state.config.loseVal}</span>`
+            : lastlife ? '<span class="badge l">cureh</span>' : "";
+          const dchip = p.playerId === dealer ? '<span class="dealer">🃏 dá</span>' : "";
+          return `<div class="card final-card${picked ? " picked" : ""}${loses ? " loses" : ""}${lastlife ? " lastlife" : ""}" data-act="final-pick" data-id="${esc(p.playerId)}" role="button" tabindex="0" aria-pressed="${picked}">
+            <div class="photo">${badge}${dchip}${photoHtml(pl)}${picked ? '<span class="check gold">✓</span>' : ""}</div>
+            ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife })}
+          </div>`;
+        }).join("");
+        const pickName = finalPick ? ((playerById(finalPick) || {}).name || "Jogador") : "";
+        return `<div class="final-ov${still ? " still" : ""}${duelAnim ? " duel-anim" : ""}" role="dialog" aria-label="${esc(finalTitle(n).replace(/^\S+ /, ""))}">
+          <div class="final-box">
+            <div class="final-top">
+              <div class="duel-head">${finalTitle(n)}${pz && pz.total > 0 ? ` · valendo <b>${esc(money(pz.champion))}</b>` : ""}</div>
+              <button type="button" class="linkbtn" data-act="final-min" title="Ver o placar">Ver placar</button>
+            </div>
+            <div class="final-q">Quem ganhou a mão?<span>Mão ${g.hands.length + 1}</span></div>
+            <div class="final-stage">
+              <div class="grid duel-grid final-n${n}">${cards}</div>
+              ${n === 2 ? '<span class="duel-vs" aria-hidden="true">VS</span>' : ""}
+            </div>
+            <div class="final-actions">
+              ${livraChips(g).length ? `<div class="livra-list">${livraChips(g).map((c) => `<span class="livra-chip${c.counts ? "" : " off"}"><button type="button" class="livra-edit" data-act="livra-edit" data-id="${esc(c.to)}" aria-label="Editar livra">🤝 ${esc(c.froms.map(nameOfId).join(" + "))} ${c.froms.length > 1 ? "livraram" : "livrou"} ${esc(nameOfId(c.to))}${c.counts ? "" : " · não conta"} ✎</button><button type="button" data-act="livra-del" data-id="${esc(c.to)}" aria-label="Remover livra">✕</button></span>`).join("")}</div>` : ""}
+              <button type="button" class="btn btn-primary" data-act="final-apply" ${finalPick ? "" : "disabled"}>${finalPick ? "✓ " + esc(pickName) + " ganhou" : "Toque em quem ganhou"}</button>
+              <div class="final-links">
+                <button type="button" class="linkbtn" data-act="livra-add">+ Livra</button>
+                <button type="button" class="linkbtn" data-act="open-acordo">🤝 Acordo</button>
+                ${g.hands.length ? '<button type="button" class="linkbtn" data-act="undo">↶ Desfazer mão</button>' : ""}
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }
+
       function renderScore() {
         const g = state.game;
         if (!g) { state.ui.screen = "roster"; state._boardOnly = false; return renderRoster(); }
         const boardOnly = !!state._boardOnly;
         const leaders = leaderIds(g);
         const leaderLabel = leaders.size > 1 ? "★ líderes" : "★ líder";
+        const dealer = g.finished ? null : dealerOf(g);
         if (boardOnly) {
           const cards = [];
           for (let i = 0; i < GAME_MAX; i++) {
@@ -1949,8 +2346,9 @@
             const leader = leaders.has(p.playerId);
             const cls = p.eliminated ? "out" : lastlife ? "lastlife" : leader ? "leader win" : "";
             const badge = leader ? `<span class="badge star">${leaderLabel}</span>` : "";
+            const dchip = p.playerId === dealer ? '<span class="dealer">🃏 dá</span>' : "";
             cards.push(`<div class="card ${cls}">
-              <div class="photo">${badge}${photoHtml(pl)}</div>
+              <div class="photo">${badge}${dchip}${photoHtml(pl)}</div>
               ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife, eliminated: p.eliminated })}
             </div>`);
           }
@@ -1967,7 +2365,7 @@
         const cols = scoreColsEffective() || 3;
         const rows = Math.max(1, Math.ceil(g.participants.length / cols));
         const canSing = ttsKindOn("board");
-        const cards = g.participants.map((p) => {
+        const cardHtml = (p) => {
           const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
           const lastlife = !p.eliminated && p.points === 1;
           const leader = leaders.has(p.playerId);
@@ -1976,24 +2374,35 @@
             ? '<span class="badge l">fora</span>'
             : lastlife ? '<span class="badge l">cureh</span>'
             : leader ? `<span class="badge star">${leaderLabel}</span>` : "";
+          const dchip = p.playerId === dealer ? '<button type="button" class="dealer" data-act="pick-dealer" title="Dá as cartas — toque para trocar">🃏 dá</button>' : "";
           return `<div class="card ${cls}" ${editable ? `data-edit-id="${esc(p.playerId)}"` : ""}>
-            <div class="photo">${badge}${photoHtml(pl)}</div>
+            <div class="photo">${badge}${dchip}${photoHtml(pl)}</div>
             ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife, eliminated: p.eliminated })}
           </div>`;
-        }).join("");
+        };
+        const cards = g.participants.map(cardHtml).join("");
+        const pz = prizeOf(g);
+        const isFinal = inFinal(g) && !reorder;
+        if (!isFinal) finalPick = null;
+        // Se a tela da final já estava aberta, redesenha sem repetir a entrada (evita piscar a cada toque)
+        const finalWasOpen = !!document.querySelector("#app .final-ov");
+        const finalHtml = isFinal && !state._finalMin ? finalOverlayHtml(g, pz, dealer, finalWasOpen) : "";
+        document.body.classList.toggle("final-open", !!finalHtml);
         const winnerPart = g.finished ? g.participants.find((p) => p.playerId === g.winnerId) : null;
+        const settle = g.finished ? settlementOf(g) : null;
         const winner = winnerPart ? playerById(winnerPart.playerId) : null;
         const winnerPts = winnerPart ? winnerPart.points : 0;
         const gridStyle = fill ? `style="--score-cols:${cols};--score-rows:${rows}"` : "";
-        app.innerHTML = `
+        app.innerHTML = `${finalHtml}
           ${topbar({ title: "Placar", sub: reorder ? "Reordenar" : "Mão " + g.hands.length, right: `${canSing ? `<button class="iconbtn" data-act="sing-score" title="Cantar placar">📣</button>` : ""}<button class="iconbtn" data-act="board-only" title="Placar grande">▣</button><button class="iconbtn" data-act="open-options" title="Opções e fala">⚙</button><button class="iconbtn" data-act="menu">⋯</button>` })}
           <div class="scroll${fill ? " score-fill-scroll" : ""}">
-            ${winner ? `<div class="winner-banner${winBannerAnim ? " win-anim" : ""}"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div></div>` : ""}
+            ${winner ? `<div class="winner-banner${winBannerAnim ? " win-anim" : ""}"><div style="font-size:2rem">🏆</div><div class="t">${esc(winner.name)} venceu!</div><div class="s">Último de pé · ${winnerPts} ${winnerPts === 1 ? "ponto" : "pontos"}</div>${pz && pz.total > 0 ? `<div class="prize">💰 Leva ${esc(money(settle && settle.rows.find((r) => r.id === winner.id) ? settle.rows.find((r) => r.id === winner.id).net : pz.champion))}</div>` : ""}${settle && livrasOf(g).length ? `<button type="button" class="linkbtn" data-act="open-prize" style="margin-top:8px">Ver acerto com livras</button>` : ""}</div>` : ""}
+            ${g.finished && g.acordo ? `<div class="winner-banner${winBannerAnim ? " win-anim" : ""}"><div style="font-size:2rem">🤝</div><div class="t">Acordo na final</div><div class="s">${esc(finalistsOf(g).map(nameOfId).join(" · "))} · ${g.acordo.mode === "points" ? "pelos pontos" : "divisão igual"}</div>${settle ? `<div class="prize-box acordo-box">${settlementRowsHtml(settle)}</div>` : ""}<button type="button" class="linkbtn" data-act="undo-acordo" style="margin-top:10px">↶ Desfazer acordo</button></div>` : ""}
             ${reorder
               ? `<div class="section-h"><h2>Ordem da mesa</h2><span class="hint">arraste pela alça ⠿</span></div>
                  <div id="reorder-list" class="reorder-list">${scoreRowsHtml()}</div>
                  <div class="callout">Arraste os jogadores para definir a ordem da mesa. Fica salva na partida.</div>`
-              : `<div class="section-h"><h2>Placar</h2><span style="display:flex;gap:6px;flex:none"><button class="linkbtn" data-act="open-games">Partidas</button>${g.hands.length ? `<button class="linkbtn" data-act="open-history">Mãos</button>` : ""}</span></div>
+              : `<div class="section-h"><h2>Placar</h2><span style="display:flex;gap:6px;flex:none">${isFinal && state._finalMin ? `<button class="linkbtn final-chip" data-act="final-open">${g.participants.filter((p) => !p.eliminated).length === 2 ? "⚔️" : "🔥"} Final</button>` : ""}${pz && pz.total > 0 ? `<button class="linkbtn prize-chip" data-act="open-prize" title="Prêmio">💰 ${esc(money(pz.champion))}</button>` : ""}<button class="linkbtn" data-act="open-games">Partidas</button>${g.hands.length ? `<button class="linkbtn" data-act="open-history">Mãos</button>` : ""}</span></div>
                  <div class="grid${fill ? " score-fill-grid" : ""}" ${gridStyle}>${cards}</div>`}
           </div>
           <div class="actionbar">
@@ -2001,7 +2410,6 @@
               ? `<button class="btn btn-primary" data-act="toggle-game-reorder">✓ Concluir</button>`
               : `${canSing ? `<button class="btn btn-ghost" data-act="sing-score" title="Cantar placar">📣</button>` : ""}
                  ${g.finished || g.participants.length >= GAME_MAX ? "" : `<button class="btn btn-ghost" data-act="open-add-to-game" title="Adicionar jogador">👤+</button>`}
-                 ${g.finished || g.participants.length < 2 ? "" : `<button class="btn btn-ghost" data-act="toggle-game-reorder" title="Reordenar">⇅</button>`}
                  ${g.finished
                    ? `<button class="btn btn-primary" data-act="new-game-again">Novo jogo</button>`
                    : `<button class="btn btn-primary" data-act="new-hand">+ Nova mão</button>`}`}
@@ -2144,6 +2552,10 @@
         else if (modal.type === "reset") el.innerHTML = modalReset();
         else if (modal.type === "newGameAsk") el.innerHTML = modalNewGameAsk();
         else if (modal.type === "menu") el.innerHTML = modalMenu();
+        else if (modal.type === "dealer") el.innerHTML = modalDealer();
+        else if (modal.type === "prize") el.innerHTML = modalPrize();
+        else if (modal.type === "livra") el.innerHTML = modalLivra();
+        else if (modal.type === "acordo") el.innerHTML = modalAcordo();
         const scroller = el.querySelector(".page-body") || el.querySelector(".sheet");
         if (scroller && keep) scroller.scrollTop = keep;
         if (modal.type === "edit" && modal.crop) requestAnimationFrame(paintCrop);
@@ -2267,6 +2679,26 @@
           ${step("Pontos iniciais", "startingPoints", 1, 50)}
           ${step("Correu perde", "runVal", 0, 10)}
           ${step("Perdeu perde", "loseVal", 0, 10)}
+          <div class="row-opts"><span class="lab">Final começa com</span>
+            <div class="seg" data-act="set-final-size">
+              ${[2, 3, 4].map((n) => `<button type="button" data-n="${n}" class="${(c.finalSize || 2) === n ? "on" : ""}">${n}</button>`).join("")}
+            </div>
+          </div>
+          <div class="prize-prev">${(c.finalSize || 2) === 2 ? "Mano a mano: a tela da final abre quando sobram 2." : "A tela da final abre quando sobram " + c.finalSize + " ou menos."}</div>
+          <div class="section-h" style="margin:14px 2px 6px"><h2 style="font-size:.9rem">💰 Prêmio</h2></div>
+          <div class="row-opts"><span class="lab">Entrada por jogador (R$)</span>
+            <input class="prize-in" id="prize-entry" type="number" inputmode="decimal" min="0" step="1" value="${c.prizeEntry || ""}" placeholder="0" />
+          </div>
+          <div class="row-opts"><span class="lab">Parte da casa</span>
+            <div class="seg" data-act="set-house-mode">
+              <button type="button" data-mode="pct" class="${c.prizeHouseMode !== "fixed" ? "on" : ""}">%</button>
+              <button type="button" data-mode="fixed" class="${c.prizeHouseMode === "fixed" ? "on" : ""}">R$</button>
+            </div>
+          </div>
+          <div class="row-opts"><span class="lab">${c.prizeHouseMode === "fixed" ? "Valor da casa (R$)" : "Percentual da casa (%)"}</span>
+            <input class="prize-in" id="prize-house" type="number" inputmode="decimal" min="0" ${c.prizeHouseMode === "fixed" ? "" : 'max="100"'} step="1" value="${c.prizeHouse}" />
+          </div>
+          <div class="prize-prev" id="prize-prev">${esc(prizePreviewText())}</div>
           <div class="row-opts"><span class="lab">Recompra de vida</span>
             <div class="toggle ${c.buyback ? "on" : ""}" data-act="toggle-buyback"><div class="k"></div></div>
           </div>
@@ -2297,6 +2729,12 @@
           <div class="row-opts"><span class="lab">Falar cureh</span>
             <div class="toggle ${c.ttsCureh ? "on" : ""}" data-act="toggle-tts-kind" data-key="ttsCureh"><div class="k"></div></div>
           </div>
+          <div class="row-opts"><span class="lab">Falar a final</span>
+            <div class="toggle ${c.ttsDuel ? "on" : ""}" data-act="toggle-tts-kind" data-key="ttsDuel"><div class="k"></div></div>
+          </div>
+          <div class="row-opts"><span class="lab">Falar quem dá as cartas</span>
+            <div class="toggle ${c.ttsDealer ? "on" : ""}" data-act="toggle-tts-kind" data-key="ttsDealer"><div class="k"></div></div>
+          </div>
           <div class="row-opts"><span class="lab">Cantar placar</span>
             <div class="toggle ${c.ttsBoard ? "on" : ""}" data-act="toggle-tts-kind" data-key="ttsBoard"><div class="k"></div></div>
           </div>
@@ -2322,13 +2760,125 @@
             ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife })}
           </div>`;
         }).join("");
+        const dId = dealerOf(state.game);
+        const dPl = dId ? playerById(dId) : null;
+        const dealerLine = dId
+          ? `<div class="dealer-line">🃏 <span><b>${esc((dPl && dPl.name) || "?")}</b> dá as cartas</span><button type="button" class="linkbtn" data-act="pick-dealer">trocar</button></div>`
+          : "";
         return `<div class="sheet" style="max-width:560px"><div class="pad">
           <h3>Quem joga</h3>
+          ${dealerLine}
           <div class="grid">${cards}</div>
           <div class="callout">Quem não entra corre e perde ${state.config.runVal} ponto(s). Quem é cureh (1 ponto) é obrigado a jogar e não pode ser desmarcado.</div>
           <div class="actionbar" style="padding:0;background:none;margin-top:14px">
             <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
             <button class="btn btn-primary" data-act="to-winner" ${sel.size >= 1 ? "" : "disabled"}>Continuar</button>
+          </div>
+        </div></div>`;
+      }
+
+      function miniCard(id, on, act, extra) {
+        const pl = playerById(id) || { id, name: "?", photo: null };
+        return `<div class="card mini ${on ? "sel" : ""}" data-act="${act}" data-id="${esc(id)}" role="button" aria-pressed="${on}">
+          <div class="photo">${on ? '<span class="check">✓</span>' : ""}${photoHtml(pl)}</div>
+          <div class="foot"><div class="meta"><span class="nm">${esc(pl.name)}</span></div>${extra || ""}</div>
+        </div>`;
+      }
+      function modalLivra() {
+        const g = state.game;
+        const fin = finalistsOf(g);
+        const others = g.participants.map((p) => p.playerId).filter((id) => !fin.includes(id));
+        const pz = prizeOf(g);
+        const val = pz && pz.entry > 0 ? money(pz.entry) : null;
+        const froms = modal.froms || [];
+        const to = modal.to || [];
+        return `<div class="sheet" style="max-width:560px"><div class="pad">
+          <h3>🤝 ${modal.editTo != null ? "Editar livra" : "Nova livra"}</h3>
+          <div class="section-h" style="margin:4px 2px 6px"><h2 style="font-size:.85rem">1. Quem livrou</h2><span class="hint">marque 2+ se foi em comum</span></div>
+          <div class="grid mini-grid">${fin.map((id) => miniCard(id, froms.includes(id), "livra-from")).join("")}</div>
+          <div class="section-h" style="margin:12px 2px 6px"><h2 style="font-size:.85rem">2. Quem foi livrado</h2><span class="hint">pode marcar vários</span></div>
+          ${others.length ? `<div class="grid mini-grid">${others.map((id) => miniCard(id, to.includes(id), "livra-to")).join("")}</div>` : '<div class="empty" style="padding:10px">Ninguém fora da final.</div>'}
+          <div class="callout n" style="margin-top:10px">${val ? `Cada livra vale a entrada (${esc(val)}): quem livrou paga ao livrado.${froms.length > 1 ? " Livra em comum conta uma vez só (dividida entre quem livrou)." : ""}` : "Defina a entrada em ⚙ Opções → Prêmio para a livra valer dinheiro."}</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Cancelar</button>
+            ${modal.editTo != null ? '<button class="btn btn-ghost" data-act="livra-remove" style="color:var(--lose)">🗑 Apagar</button>' : ""}
+            <button class="btn btn-primary" data-act="livra-save" ${froms.length && to.length ? "" : "disabled"}>Salvar livra${to.length > 1 ? "s" : ""}</button>
+          </div>
+        </div></div>`;
+      }
+      function modalAcordo() {
+        const g = state.game;
+        const mode = modal.mode || "equal";
+        const st = settlementOf(g, mode);
+        const fin = finalistsOf(g);
+        const body = st
+          ? `<div class="prize-row"><span>Prêmio${st.pz.house ? " (já sem a casa)" : ""}</span><b>${esc(money(st.pz.champion))}</b></div>
+             ${st.livrasTotal ? `<div class="prize-row"><span>Livras (${st.livraCount} × ${esc(money(st.entry))})</span><b>− ${esc(money(st.livrasTotal))}</b></div>` : ""}
+             <div class="prize-row champ"><span>A dividir entre ${fin.length}</span><b>${esc(money(st.pool))}</b></div>
+             <div class="section-h" style="margin:12px 2px 6px"><h2 style="font-size:.85rem">Quanto cada um leva</h2><span class="hint">${livrasOf(g).length ? "livra = " + esc(money(st.entry)) : "sem livras"}</span></div>
+             <div class="prize-box">${settlementRowsHtml(st)}</div>`
+          : '<div class="empty" style="padding:14px">Defina a entrada em ⚙ Opções → Prêmio para calcular o acordo.</div>';
+        return `<div class="sheet" style="max-width:560px"><div class="pad">
+          <h3>🤝 Acordo na final</h3>
+          <div class="row-opts"><span class="lab">Dividir</span>
+            <div class="seg" data-act="acordo-mode">
+              <button type="button" data-mode="equal" class="${mode === "equal" ? "on" : ""}">Igual</button>
+              <button type="button" data-mode="points" class="${mode === "points" ? "on" : ""}">Pelos pontos</button>
+            </div>
+          </div>
+          <div class="prize-prev">${esc(fin.map((id) => nameOfId(id) + " " + ((g.participants.find((p) => p.playerId === id) || {}).points || 0) + " pts").join(" · "))}</div>
+          ${body}
+          <div class="callout n" style="margin-top:10px">No acordo as livras saem do prêmio antes da divisão, então os finalistas ficam iguais. Fechar o acordo encerra a partida.</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Voltar</button>
+            <button class="btn btn-primary" data-act="acordo-close" ${st ? "" : "disabled"}>🤝 Fechar acordo</button>
+          </div>
+        </div></div>`;
+      }
+
+      function modalPrize() {
+        const g = state.game;
+        const pz = prizeOf(g);
+        const body = pz && pz.total > 0 ? `<div class="prize-box">
+            <div class="prize-row"><span>Entradas</span><b>${pz.players} × ${esc(money(pz.entry))} = ${esc(money(pz.total))}</b></div>
+            <div class="prize-row"><span>${esc(houseLabel(pz))}</span><b>− ${esc(money(pz.house))}</b></div>
+            <div class="prize-row champ"><span>${g && g.finished && g.acordo ? "Prêmio dividido" : g && g.finished ? "Campeão levou" : "Campeão leva"}</span><b>${esc(money(pz.champion))}</b></div>
+          </div>
+          ${g && livrasOf(g).length && settlementOf(g) ? `<div class="section-h" style="margin:14px 2px 6px"><h2 style="font-size:.9rem">Acerto com livras</h2><span class="hint">livra = ${esc(money(pz.entry))}</span></div><div class="prize-box">${settlementRowsHtml(settlementOf(g))}</div>` : ""}
+          <div class="callout n" style="margin-top:10px">Quem entra no meio da partida paga a entrada cheia.${g && g.finished ? " Valores congelados no fim da partida." : ""}</div>`
+          : `<div class="empty" style="padding:14px">Defina o valor da entrada nas Opções.</div>`;
+        return `<div class="sheet" style="max-width:480px"><div class="pad">
+          <h3>💰 Prêmio da partida</h3>
+          ${body}
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="close-modal" style="flex:1">Fechar</button>
+            ${g && !g.finished ? '<button class="btn btn-primary" data-act="open-options" style="flex:1">Ajustar</button>' : ""}
+          </div>
+        </div></div>`;
+      }
+      function prizePreviewText() {
+        const n = state.game && !state.game.finished ? state.game.participants.length : 6;
+        const pz = computePrize(n);
+        if (!(pz.entry > 0)) return "Entrada R$ 0 = prêmio desligado.";
+        return `Ex.: ${n} jogadores × ${money(pz.entry)} = ${money(pz.total)} · casa ${money(pz.house)} · campeão ${money(pz.champion)}`;
+      }
+
+      function modalDealer() {
+        const cur = dealerOf(state.game);
+        const cards = participantsAlive().map((p) => {
+          const pl = playerById(p.playerId) || { id: p.playerId, name: "?", photo: null };
+          const on = p.playerId === cur;
+          return `<div class="card ${on ? "sel" : ""}" data-act="set-dealer" data-id="${esc(p.playerId)}">
+            <div class="photo">${on ? '<span class="badge g">🃏 dá</span><span class="check">✓</span>' : ""}${photoHtml(pl)}</div>
+            ${footHtml(pl.name, p.points, { playerId: p.playerId, lastlife: p.points === 1 })}
+          </div>`;
+        }).join("");
+        return `<div class="sheet" style="max-width:560px"><div class="pad">
+          <h3>🃏 Quem dá as cartas?</h3>
+          <div class="grid">${cards}</div>
+          <div class="callout n">Depois de cada mão passa para o próximo da mesa, pulando quem saiu.</div>
+          <div class="actionbar" style="padding:0;background:none;margin-top:14px">
+            <button class="btn btn-ghost" data-act="dealer-cancel" style="flex:1">Voltar</button>
           </div>
         </div></div>`;
       }
@@ -2447,7 +2997,8 @@
             const aft = ptOf(after, id);
             return `<div class="hrow"><span class="hn">${esc(nameOf(id) || "?")}</span><span class="hr ${cls}">${label}</span><span class="hp">${before}${aft != null ? " → " + aft : ""}</span></div>`;
           }).join("");
-          return `<div class="hist-hand"><div class="hh"><b>Mão ${i + 1}</b>${wname ? `<span class="w">🏆 ${esc(wname)}</span>` : ""}</div>${rows}</div>`;
+          const dline = h.dealerId ? `<div class="hd">🃏 ${esc(nameOf(h.dealerId) || "?")} deu as cartas</div>` : "";
+          return `<div class="hist-hand"><div class="hh"><b>Mão ${i + 1}</b>${wname ? `<span class="w">🏆 ${esc(wname)}</span>` : ""}</div>${dline}${rows}</div>`;
         }).reverse().join("");
       }
 
@@ -2495,8 +3046,11 @@
         const standings = [...gm.participants].sort((a, b) => (a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : b.points - a.points));
         const srows = standings.map((p, i) => `<div class="hrow"><span class="pos">${i + 1}</span><span class="hn">${esc(nameOf(p.playerId))}</span><span class="hp">${p.points}${p.eliminated ? " · fora" : ""}</span></div>`).join("");
         const body = `
-          <div class="section-h" style="margin:2px 2px 8px"><h2 style="font-size:.9rem">Classificação final</h2><span class="hint">${gm.finished ? (gm.winnerId ? "🏆 " + esc(nameOf(gm.winnerId)) : "sem vencedor") : "interrompida"}</span></div>
+          <div class="section-h" style="margin:2px 2px 8px"><h2 style="font-size:.9rem">Classificação final</h2><span class="hint">${gm.finished ? (gm.winnerId ? "🏆 " + esc(nameOf(gm.winnerId)) : gm.acordo ? "🤝 acordo" : "sem vencedor") : "interrompida"}</span></div>
           <div class="hist-hand">${srows}</div>
+          ${(gm.livras || []).length ? `<div class="hist-hand" style="margin-top:8px">${gm.livras.map((l) => `<div class="hrow"><span class="hn">🤝 ${esc(nameOf(l.from))} livrou ${esc(nameOf(l.to))}</span></div>`).join("")}</div>` : ""}
+          ${Array.isArray(gm.settle) && gm.settle.length ? `<div class="hist-hand" style="margin-top:8px">${gm.settle.map((r) => `<div class="hrow"><span class="hn">💰 ${esc(nameOf(r.id))}</span><span class="hp">${esc(money(r.net))}</span></div>`).join("")}</div>` : ""}
+          ${gm.prize && gm.prize.total > 0 ? `<div class="hist-hand" style="margin-top:8px"><div class="hrow"><span class="hn">💰 Prêmio${gm.finished && gm.winnerId ? " · " + esc(nameOf(gm.winnerId)) : ""}</span><span class="hp">${esc(money(gm.prize.champion))}</span></div><div class="hrow"><span class="hn">${gm.prize.players} × ${esc(money(gm.prize.entry))} · ${esc(houseLabel(gm.prize))}</span><span class="hp">${esc(money(gm.prize.house))}</span></div></div>` : ""}
           <div class="section-h" style="margin:12px 2px 8px"><h2 style="font-size:.9rem">Mãos</h2><span class="hint">${gm.hands.length}</span></div>
           ${handHistoryHtml(gm, nameOf)}`;
         return pageShell("Partida · " + fmtDate(gm.endedAt), body);
@@ -2514,7 +3068,7 @@
               return `<div class="rank-row ${top}">
                 <span class="pos">${medal}</span>
                 <div class="thumb">${photoHtml(pl)}</div>
-                <div class="info"><b>${esc(r.name)}</b><span>${r.games} ${r.games === 1 ? "partida" : "partidas"}${r.games ? " · " + rate + "% vitórias" : ""}</span></div>
+                <div class="info"><b>${esc(r.name)}</b><span>${r.games} ${r.games === 1 ? "partida" : "partidas"}${r.games ? " · " + rate + "% vitórias" : ""}${r.prize > 0 ? " · 💰 " + esc(money(r.prize)) : ""}</span></div>
                 <div class="wins">${r.wins}<small>${r.wins === 1 ? "vitória" : "vitórias"}</small></div>
               </div>`;
             }).join("")
@@ -2533,6 +3087,7 @@
         const body = `<div class="actionbar" style="padding:0;background:none;flex-direction:column;gap:8px">
             ${hasHands ? '<button class="btn btn-ghost" data-act="open-history" style="flex:1;justify-content:flex-start">🕑 Histórico de mãos</button>' : ""}
             ${hasHands ? '<button class="btn btn-ghost" data-act="undo" style="flex:1;justify-content:flex-start">↶ Desfazer última mão</button>' : ""}
+            ${activeGame ? '<button class="btn btn-ghost" data-act="pick-dealer" style="flex:1;justify-content:flex-start">🃏 Mudar carteador</button>' : ""}
             <button class="btn btn-ghost" data-act="open-games" style="flex:1;justify-content:flex-start">📋 Histórico de partidas</button>
             <button class="btn btn-ghost" data-act="open-ranking" style="flex:1;justify-content:flex-start">🏆 Ranking</button>
             ${activeGame && state.game.participants.length < GAME_MAX ? '<button class="btn btn-ghost" data-act="open-add-to-game" style="flex:1;justify-content:flex-start">👤+ Adicionar jogador à partida</button>' : ""}
@@ -2664,6 +3219,18 @@
       });
       document.addEventListener("change", (e) => {
         if (!e.target) return;
+        if (e.target.id === "prize-entry" || e.target.id === "prize-house") {
+          const key = e.target.id === "prize-entry" ? "prizeEntry" : "prizeHouse";
+          state.config[key] = Number(String(e.target.value).replace(",", ".")) || 0;
+          normalizeConfig(state.config); save();
+          if (state.game && !state.game.finished) syncArchive(state.game);
+          // Sem redesenhar o modal aqui: o "change" pode vir de um blur no meio de outro redesenho.
+          if (String(state.config[key]) !== e.target.value && document.activeElement !== e.target) e.target.value = state.config[key] || "";
+          const prev = document.getElementById("prize-prev");
+          if (prev) prev.textContent = prizePreviewText();
+          setTimeout(() => render(), 0);
+          return;
+        }
         if (e.target.id === "game-day" && modal && modal.type === "games") {
           modal.day = e.target.value || "";
           renderModal();
@@ -2674,6 +3241,16 @@
       });
       document.addEventListener("input", (e) => {
         if (!e.target) return;
+        if (e.target.id === "prize-entry" || e.target.id === "prize-house") {
+          // Só atualiza a prévia; salva no "change" (sem redesenhar enquanto digita)
+          const key = e.target.id === "prize-entry" ? "prizeEntry" : "prizeHouse";
+          const keep = state.config[key];
+          state.config[key] = Number(String(e.target.value).replace(",", ".")) || 0;
+          const el = document.getElementById("prize-prev");
+          if (el) el.textContent = prizePreviewText();
+          state.config[key] = keep;
+          return;
+        }
         if (e.target.id === "roster-filter" && state.ui.screen === "roster") {
           state._rosterFilter = e.target.value;
           render();
@@ -2718,8 +3295,125 @@
           case "exit-board-only": exitBoardOnly(); break;
           case "sing-score": {
             closeModal();
+            // Se já está falando, o 📣 vira "parar"
+            if (isSpeaking()) { stopSpeak(); toast("Fala interrompida"); break; }
             announceScoreboard();
             break;
+          }
+          case "stop-speak": stopSpeak(); buzz(6); break;
+          case "open-prize": openModal({ type: "prize" }); break;
+          case "final-pick": {
+            if (!state.game || !id) break;
+            finalPick = finalPick === id ? null : id;
+            buzz(6); render(); break;
+          }
+          case "final-apply": {
+            const g = state.game;
+            if (!g || !finalPick || !inFinal(g)) break;
+            const wid = finalPick;
+            if (!participantsAlive().some((p) => p.playerId === wid)) { finalPick = null; render(); break; }
+            finalPick = null;
+            applyHand(participantsAlive().map((p) => p.playerId), wid);
+            render(); buzz(18);
+            const w = playerById(wid); toast((w && w.name ? w.name : "Vencedor") + " ganhou a mão");
+            if (!g.finished) announceWinner(wid, "hand");
+            break;
+          }
+          case "final-min": state._finalMin = true; finalPick = null; render(); break;
+          case "livra-add": {
+            if (!inFinal(state.game)) break;
+            openModal({ type: "livra", froms: [], to: [] });
+            break;
+          }
+          case "livra-from": {
+            if (!modal || modal.type !== "livra" || !id) break;
+            const fr = modal.froms || [];
+            modal.froms = fr.includes(id) ? fr.filter((x) => x !== id) : fr.concat(id);
+            buzz(6); renderModal(); break;
+          }
+          case "livra-to": {
+            if (!modal || modal.type !== "livra" || !id) break;
+            modal.to = modal.to.includes(id) ? modal.to.filter((x) => x !== id) : modal.to.concat(id);
+            buzz(6); renderModal(); break;
+          }
+          case "livra-edit": {
+            const g = state.game;
+            if (!g || !id) break;
+            const fin = finalistsOf(g);
+            const froms = livrasOf(g).filter((l) => l.to === id).map((l) => l.from).filter((f) => fin.includes(f));
+            openModal({ type: "livra", editTo: id, froms: [...new Set(froms)], to: [id] });
+            break;
+          }
+          case "livra-remove": {
+            const g = state.game;
+            if (!g || !modal || modal.editTo == null || !Array.isArray(g.livras)) break;
+            g.livras = g.livras.filter((l) => l.to !== modal.editTo);
+            syncArchive(g); save(); closeModal(); render(); toast("Livra apagada"); break;
+          }
+          case "livra-save": {
+            const g = state.game;
+            const froms = (modal && modal.froms) || [];
+            if (!g || !modal || !froms.length || !modal.to.length) break;
+            if (!Array.isArray(g.livras)) g.livras = [];
+            if (modal.editTo != null) g.livras = g.livras.filter((l) => l.to !== modal.editTo); // edição: troca as livras daquele livrado
+            modal.to.forEach((to) => froms.forEach((from) => { if (!g.livras.some((l) => l.from === from && l.to === to)) g.livras.push({ from, to }); }));
+            const n = modal.to.length;
+            const wasEdit = modal.editTo != null;
+            syncArchive(g); save(); closeModal(); render();
+            toast(wasEdit ? "Livra atualizada" : "🤝 " + froms.map(nameOfId).join(" + ") + (froms.length > 1 ? " livraram " : " livrou ") + n + (n > 1 ? " jogadores" : " jogador"));
+            break;
+          }
+          case "livra-del": {
+            const g = state.game;
+            if (!g || !Array.isArray(g.livras) || !id) break;
+            g.livras = g.livras.filter((l) => l.to !== id); syncArchive(g); save(); buzz(6); render(); break;
+          }
+          case "open-acordo": if (inFinal(state.game)) openModal({ type: "acordo", mode: "equal" }); break;
+          case "acordo-mode": {
+            const b = e.target.closest("button[data-mode]");
+            if (!b || !modal) break;
+            modal.mode = b.getAttribute("data-mode") === "points" ? "points" : "equal";
+            renderModal(); break;
+          }
+          case "acordo-close": {
+            const g = state.game;
+            if (!g || !inFinal(g) || !modal) break;
+            const pts = {};
+            finalistsOf(g).forEach((id) => { const p = g.participants.find((x) => x.playerId === id); pts[id] = p ? p.points : 0; });
+            g.finalists = finalistsOf(g);
+            g.acordo = { mode: modal.mode || "equal", pts, at: Date.now() };
+            g.finished = true; g.winnerId = null; finalPick = null;
+            winBannerAnim = true;
+            rememberTable(g.participants.map((p) => p.playerId));
+            syncArchive(g); save(); closeModal(); render();
+            sfx("win"); buzz(18);
+            if (ttsKindOn("win")) speak("Acordo fechado!");
+            setTimeout(() => { winBannerAnim = false; }, 700);
+            break;
+          }
+          case "undo-acordo": {
+            const g = state.game;
+            if (!g || !g.acordo) break;
+            delete g.acordo; delete g.prizeFinal; delete g.finalists;
+            g.finished = false; g.winnerId = null; state._finalMin = false;
+            syncArchive(g); save(); render(); toast("Acordo desfeito"); break;
+          }
+          case "final-open": state._finalMin = false; render(); break;
+          case "set-final-size": {
+            const b = e.target.closest("button[data-n]");
+            if (!b) break;
+            state.config.finalSize = Number(b.getAttribute("data-n"));
+            normalizeConfig(state.config); save(); renderModal(); setTimeout(() => render(), 0); break;
+          }
+          case "set-house-mode": {
+            const b = e.target.closest("button[data-mode]");
+            if (!b) break;
+            const m = b.getAttribute("data-mode") === "fixed" ? "fixed" : "pct";
+            if (m !== state.config.prizeHouseMode) {
+              state.config.prizeHouseMode = m;
+              state.config.prizeHouse = m === "pct" ? 10 : 0;
+            }
+            normalizeConfig(state.config); save(); renderModal(); render(); break;
           }
           case "board-tap": break;
           case "same-table": closeModal(); replayLastTable(); break;
@@ -2815,11 +3509,12 @@
             const p = g && g.participants.find((x) => x.playerId === modal.id);
             if (p) {
               const { beforePts, beforeLeaders, beforeElim, beforeFinished } = captureAnimBefore();
+              const aliveIdsBefore = participantsAlive().map((x) => x.playerId);
               p.points = modal.points;
               p.eliminated = modal.points <= 0;
               const alive = participantsAlive();
-              if (alive.length <= 1 && g.participants.length > 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; }
-              else { g.finished = false; g.winnerId = null; }
+              if (alive.length <= 1 && g.participants.length > 1) { g.finished = true; g.winnerId = alive[0] ? alive[0].playerId : null; g.finalists = aliveIdsBefore; }
+              else { g.finished = false; g.winnerId = null; delete g.finalists; delete g.acordo; }
               queueScoreAnim(beforePts, beforeLeaders, beforeElim, {
                 winBanner: !beforeFinished && !!g.finished,
               });
@@ -2839,7 +3534,9 @@
           case "reorder-players": {
             closeModal();
             if (state.game && !state.game.finished && state.game.participants.length >= 2) {
-              state._gameReorder = true; state.ui.screen = "score"; render(); break;
+              state.ui.screen = "score"; render();
+              toast("Segure um jogador e arraste para mudar a ordem");
+              break;
             }
             state.ui.screen = "roster";
             if (state.roster.length >= 2) { state._reorder = true; }
@@ -2928,7 +3625,7 @@
           }
           case "toggle-tts-kind": {
             const key = t.getAttribute("data-key");
-            if (!["ttsWin", "ttsOut", "ttsCureh", "ttsBoard"].includes(key)) break;
+            if (!["ttsWin", "ttsOut", "ttsCureh", "ttsBoard", "ttsDealer", "ttsDuel"].includes(key)) break;
             state.config[key] = !state.config[key];
             if (key === "ttsBoard" && !state.config.ttsBoard) stopSpeak();
             save();
@@ -2957,6 +3654,8 @@
 
           /* score */
           case "new-hand": {
+            // Na final ninguém corre: a mão é marcada na tela da final
+            if (inFinal(state.game)) { state._finalMin = false; closeModal(); render(); break; }
             draft = { selected: new Set(participantsAlive().filter((p) => p.points === 1).map((p) => p.playerId)), winnerId: null };
             openModal({ type: "handSelect" }); break;
           }
@@ -2988,12 +3687,37 @@
             break;
           }
           case "undo": closeModal(); undoHand(); toast("Última mão desfeita"); break;
+          case "pick-dealer": {
+            if (!state.game || state.game.finished) break;
+            if (modal && (modal.type === "menu" || modal.type === "handSelect")) {
+              modal = { type: "dealer", back: modal.type === "handSelect" ? "handSelect" : null };
+              renderModal();
+            } else openModal({ type: "dealer" });
+            break;
+          }
+          case "set-dealer": {
+            if (!state.game || !id) break;
+            const back = modal && modal.back;
+            state.game.dealerId = id;
+            syncArchive(state.game); save(); buzz(6);
+            const pl = playerById(id);
+            toast("🃏 " + ((pl && pl.name) || "Jogador") + " dá as cartas");
+            if (back) { modal = { type: back }; renderModal(); }
+            else { closeModal(); render(); }
+            break;
+          }
+          case "dealer-cancel": {
+            if (modal && modal.back) { modal = { type: modal.back }; renderModal(); }
+            else requestNavBack();
+            break;
+          }
           case "reset-game": openModal({ type: "reset" }); break;
           case "confirm-reset": {
             if (!state.game) break;
             syncArchive(state.game);
             state.game.participants.forEach((p) => { p.points = state.config.startingPoints; p.eliminated = false; p.joinedAt = 0; });
             state.game.hands = []; state.game.finished = false; state.game.winnerId = null; state.game.archiveId = null;
+            state.game.dealerId = state.game.participants[0] ? state.game.participants[0].playerId : null;
             closeModal(); save(); render(); toast("Partida reiniciada"); break;
           }
           case "new-game-again": askNewGameAfterMatch(); break;
@@ -3004,32 +3728,153 @@
         }
       });
 
-      /* ---------------- Correção de pontos (toque longo, recurso escondido) ---------------- */
-      let holdTimer = null;
-      let holdId = null;
-      function clearHold() { clearTimeout(holdTimer); holdTimer = null; holdId = null; }
+      /* ---------------- Placar: segurar um card ----------------
+         Segura ~0,4 s → o card "levanta".
+         · Arrasta → muda a ordem da mesa ali mesmo no placar.
+         · Solta sem arrastar → corrigir pontos (recurso escondido). */
+      const HOLD_MS = 400;
+      let hold = null; // { id, card, x, y, timer, lifted, ghost, dx, dy, grid, scroller }
+      function cardSel(id) { return '[data-edit-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'; }
+      function clearHold() {
+        if (!hold) return;
+        clearTimeout(hold.timer);
+        if (hold.card) hold.card.classList.remove("lifting", "drag-src");
+        if (hold.ghost) hold.ghost.remove();
+        document.body.classList.remove("card-dragging");
+        hold = null;
+      }
       document.addEventListener("contextmenu", (e) => {
         if (e.target.closest && e.target.closest("[data-edit-id], .card, .photo")) e.preventDefault();
       });
       document.addEventListener("pointerdown", (e) => {
         if (modal || state._boardOnly || state._gameReorder || !state.game || state.game.finished || state.ui.screen !== "score") return;
+        if (e.button > 0 || hold) return;
         const card = e.target.closest ? e.target.closest("[data-edit-id]") : null;
-        if (!card) return;
+        if (!card || (e.target.closest && e.target.closest("button"))) return;
         e.preventDefault();
-        holdId = card.getAttribute("data-edit-id");
-        holdTimer = setTimeout(() => {
-          const id = holdId; clearHold();
+        hold = { id: card.getAttribute("data-edit-id"), card, x: e.clientX, y: e.clientY, lifted: false, ghost: null };
+        hold.timer = setTimeout(() => {
+          if (!hold) return;
+          hold.lifted = true;
+          hold.card.classList.add("lifting");
+          buzz(12);
+        }, HOLD_MS);
+      });
+      function startCardDrag(e) {
+        const card = hold.card;
+        // Tamanho real do card, sem o "encolhido" de quando ele levanta (scale a partir do centro)
+        const v = card.getBoundingClientRect();
+        const w = card.offsetWidth, h = card.offsetHeight;
+        const r = { left: v.left + (v.width - w) / 2, top: v.top + (v.height - h) / 2, width: w, height: h };
+        const ghost = card.cloneNode(true);
+        ghost.removeAttribute("data-edit-id");
+        ghost.classList.remove("lifting");
+        ghost.classList.add("drag-ghost");
+        ghost.style.width = r.width + "px";
+        ghost.style.height = r.height + "px";
+        ghost.style.left = r.left + "px";
+        ghost.style.top = r.top + "px";
+        hold.grid = card.parentElement;
+        hold.grid.appendChild(ghost); // dentro do grid: herda os estilos do placar
+        hold.ghost = ghost;
+        hold.dx = e.clientX - r.left;
+        hold.dy = e.clientY - r.top;
+        hold.scroller = card.closest(".scroll");
+        const gr = hold.grid.getBoundingClientRect();
+        hold.slots = [...hold.grid.querySelectorAll("[data-edit-id]")].map((c) => {
+          const s = c === card ? r : c.getBoundingClientRect();
+          return { x: s.left - gr.left, y: s.top - gr.top, w: s.width, h: s.height };
+        });
+        card.classList.remove("lifting");
+        card.classList.add("drag-src");
+        document.body.classList.add("card-dragging");
+        buzz(8);
+      }
+      function moveCardDrag(e) {
+        const g = hold.ghost;
+        g.style.left = (e.clientX - hold.dx) + "px";
+        g.style.top = (e.clientY - hold.dy) + "px";
+        // Rola a lista se o dedo chegar perto da borda
+        const sc = hold.scroller;
+        if (sc && sc.scrollHeight > sc.clientHeight) {
+          const sr = sc.getBoundingClientRect();
+          if (e.clientY < sr.top + 56) sc.scrollTop -= 14;
+          else if (e.clientY > sr.bottom - 56) sc.scrollTop += 14;
+        }
+        // Acha a vaga pelas posições fixas da grade (medidas no início do arraste),
+        // não pelo card que está embaixo do dedo: os cards em animação não
+        // atrapalham, e a troca não fica indo e voltando.
+        const gr = hold.grid.getBoundingClientRect();
+        const px = e.clientX - gr.left, py = e.clientY - gr.top;
+        const to = hold.slots.findIndex((s) => px >= s.x && px < s.x + s.w && py >= s.y && py < s.y + s.h);
+        const cards = [...hold.grid.querySelectorAll("[data-edit-id]")];
+        const from = cards.indexOf(hold.card);
+        if (to < 0 || from < 0 || to === from || to >= cards.length) return;
+        // FLIP: guarda posições (inclusive no meio de uma animação), move no DOM, anima a diferença
+        const before = new Map(cards.map((c) => [c, c.getBoundingClientRect()]));
+        cards.forEach((c) => { if (c.getAnimations) c.getAnimations().forEach((a) => a.cancel()); });
+        if (from < to) cards[to].after(hold.card);
+        else cards[to].before(hold.card);
+        const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        cards.forEach((c) => {
+          if (c === hold.card) return;
+          const a = before.get(c);
+          const b = c.getBoundingClientRect();
+          const ddx = a.left - b.left, ddy = a.top - b.top;
+          if (reduce || (Math.abs(ddx) < 1 && Math.abs(ddy) < 1) || !c.animate) return;
+          c.animate([{ transform: `translate(${ddx}px, ${ddy}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+        });
+        buzz(4);
+      }
+      function finishCardDrag() {
+        const g = state.game;
+        const ids = [...hold.grid.querySelectorAll("[data-edit-id]")].map((c) => c.getAttribute("data-edit-id"));
+        clearHold();
+        if (!g) return;
+        const old = g.participants.map((p) => p.playerId).join("|");
+        // Reordena só os cards daquela grade, nas mesmas cadeiras que eles ocupavam
+        // (no mano a mano, quem está fora não muda de lugar).
+        const byId = new Map(g.participants.map((p) => [p.playerId, p]));
+        const moved = ids.map((id) => byId.get(id)).filter(Boolean);
+        const seats = g.participants.map((p, i) => (moved.includes(p) ? i : -1)).filter((i) => i >= 0);
+        const next = g.participants.slice();
+        seats.forEach((seat, k) => { next[seat] = moved[k]; });
+        g.participants = next;
+        if (next.map((p) => p.playerId).join("|") !== old) {
+          syncArchive(g); save(); toast("Ordem da mesa salva");
+        }
+        renderScore();
+      }
+      document.addEventListener("pointermove", (e) => {
+        if (!hold) return;
+        const moved = Math.abs(e.clientX - hold.x) + Math.abs(e.clientY - hold.y) > 8;
+        if (!hold.lifted) { if (moved) clearHold(); return; } // rolou a tela antes de levantar
+        if (!hold.ghost) { if (moved) startCardDrag(e); else return; }
+        e.preventDefault();
+        moveCardDrag(e);
+      }, { passive: false });
+      // Impede a rolagem da página enquanto o card está levantado/arrastando (toque).
+      document.addEventListener("touchmove", (e) => {
+        if (hold && hold.lifted) e.preventDefault();
+      }, { passive: false });
+      document.addEventListener("pointerup", () => {
+        if (!hold) return;
+        if (hold.ghost) { finishCardDrag(); return; }
+        if (hold.lifted) {
+          const id = hold.id;
+          clearHold();
           const p = state.game && state.game.participants.find((x) => x.playerId === id);
           if (!p) return;
           buzz(18);
           openModal({ type: "editPoints", id, points: p.points });
-        }, 650);
+          return;
+        }
+        clearHold();
       });
-      document.addEventListener("pointerup", clearHold);
-      document.addEventListener("pointercancel", clearHold);
-      document.addEventListener("pointermove", (e) => {
-        if (!holdTimer) return;
-        if (Math.abs(e.movementX) + Math.abs(e.movementY) > 8) clearHold();
+      document.addEventListener("pointercancel", () => {
+        if (!hold) return;
+        if (hold.ghost) { finishCardDrag(); return; }
+        clearHold();
       });
 
       /* ---------------- Arrastar e soltar (reordenar na partida) ---------------- */
